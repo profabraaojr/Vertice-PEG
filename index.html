@@ -69,6 +69,17 @@
     <div id="scoreboard" class="hidden"></div>
   </div>
 
+  <!-- aviso de faixa etária: só informa, não impede de jogar -->
+  <div id="age-notice" class="hidden" role="dialog" aria-modal="true" aria-labelledby="age-title" aria-describedby="age-text">
+    <div class="age-card">
+      <div class="age-badge" aria-hidden="true">18+</div>
+      <h2 id="age-title">Jogo para maiores de 18 anos</h2>
+      <p id="age-text">VÉRTICE tem violência com armas de fogo, mortes e sangue.</p>
+      <p class="age-tip">Para jogar com menos sangue ou sem ele: Configurações → Gráficos → Sangue nas mortes.</p>
+      <button class="btn primary big" id="age-ok">Entendi, continuar</button>
+    </div>
+  </div>
+
   <!-- ================= MENUS ================= -->
   <div id="menus">
     <!-- tela inicial -->
@@ -78,6 +89,7 @@
           <div class="logo-mark"><span></span></div>
           <h1>VÉRTICE</h1>
           <p class="tagline">Operações táticas em primeira pessoa</p>
+          <p class="age-line"><b>18+</b> Indicado para maiores de 18 anos: violência e sangue</p>
           <p class="current-profile" id="current-profile"></p>
         </div>
         <nav class="main-nav">

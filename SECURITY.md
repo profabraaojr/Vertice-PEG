@@ -3,7 +3,7 @@
 ## Versão com suporte
 
 Só a versão publicada no GitHub Pages (branch `main`) recebe correções:
-https://profabraaojr.github.io/Vertice-PEG/
+https://profabraaojr.github.io/Vertice/
 
 ## Como relatar uma vulnerabilidade
 

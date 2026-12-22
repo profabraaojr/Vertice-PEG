@@ -2,9 +2,11 @@
 
 Jogo de tiro em primeira pessoa com rodadas, bots, cinco categorias de armas e um mapa 3D original (*Distrito Ferrugem*). Foi escrito em HTML, CSS e JavaScript, com renderização WebGL via Three.js. Texturas e sons são gerados por código: o projeto não depende de imagens nem de arquivos de áudio externos e funciona sem internet. Só as fontes vêm do Google Fonts; se elas não carregarem, o navegador usa fontes do sistema.
 
+**Indicado para maiores de 18 anos:** violência com armas de fogo, mortes e sangue. É uma indicação do autor, não uma classificação oficial. O jogo mostra o aviso ao abrir (`js/idade.js`) e não impede ninguém de jogar.
+
 ## Jogar online
 
-O jogo está publicado no GitHub Pages: **https://profabraaojr.github.io/Vertice-PEG/**
+O jogo está publicado no GitHub Pages: **https://profabraaojr.github.io/Vertice/**
 
 Nesse endereço tudo funciona, inclusive o modo cooperativo. Não é preciso instalar nada: basta abrir o link no Chrome, Edge ou Firefox de um computador com teclado e mouse.
 
@@ -213,7 +215,7 @@ Com perfil criado, os pontos também vão para o **Ranking** (menu principal), q
 - Cada aparelho tem um identificador e um segredo aleatórios; só o hash do segredo fica no servidor, então ninguém altera nem apaga o registro de outra pessoa. Em **Ranking → Remover meus dados do ranking**, a pessoa apaga o próprio registro.
 - Como o jogo roda no navegador, alguém com conhecimento técnico ainda pode forjar pontuações dentro desses limites; registros suspeitos podem ser apagados no painel do Supabase (Table Editor → ranking).
 
-**Ativação:** a chave pública já está em `js/ranking.js`. Falta executar o script `supabase/ranking.sql` no painel do projeto (SQL Editor → New query → Run); pelo celular, a página `supabase/` do site (https://profabraaojr.github.io/Vertice-PEG/supabase/) tem um botão para copiar o script, um link direto para o editor SQL e uma verificação do ranking. Até lá, o ranking aparece como "em preparação".
+**Ativação:** a chave pública já está em `js/ranking.js`. Falta executar o script `supabase/ranking.sql` no painel do projeto (SQL Editor → New query → Run); pelo celular, a página `supabase/` do site (https://profabraaojr.github.io/Vertice/supabase/) tem um botão para copiar o script, um link direto para o editor SQL e uma verificação do ranking. Até lá, o ranking aparece como "em preparação".
 
 ## Mapas
 
