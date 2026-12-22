@@ -1377,6 +1377,13 @@ function addProofs(m, p) {
   grp.userData.lid = lid;
   for (let i = 0; i < 3; i++) { const f = add(grp, new THREE.BoxGeometry(0.2, 0.012 + i * 0.004, 0.32), mt([0xc9a86a, 0xd8d2c2, 0xb58e55][i]), -0.22 + i * 0.22, 0.186, 0.02); f.rotation.y = (i - 1) * 0.12; }
   add(grp, new THREE.BoxGeometry(0.1, 0.02, 0.07), mt(0x15181b, { roughness: 0.3 }), 0.2, 0.205, 0.12);
+  // alça de mão na frente da maleta
+  const dark = mt(0x15181b, { roughness: 0.5 });
+  add(grp, new THREE.BoxGeometry(0.02, 0.025, 0.06), dark, -0.075, 0.1, 0.28);
+  add(grp, new THREE.BoxGeometry(0.02, 0.025, 0.06), dark, 0.075, 0.1, 0.28);
+  add(grp, new THREE.CylinderGeometry(0.013, 0.013, 0.17, 10).rotateZ(Math.PI / 2), dark, 0, 0.1, 0.305);
+  grp.userData.handle = [0, 0.1, 0.305];
+  grp.scale.setScalar(0.8);
   grp.position.set(p.x, 0, p.z);
   m.game.scene.add(grp);
   m.objects.push(grp);

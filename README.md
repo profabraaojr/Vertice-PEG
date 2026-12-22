@@ -356,6 +356,7 @@ js/ordnance.js      foguetes, explosões, foto do professor e caixa de armamento
 js/ranking.js       pontos, níveis e ranking TOP 100 (Supabase)
 supabase/ranking.sql tabela e funções do ranking (executar no painel do Supabase)
 js/preview.js       prévia 3D das armas no arsenal
+js/andar.js         o andar: passada sem patinar, quadril, balanço dos braços e carga na mão
 js/hero.js          personagens com corpo humano (malhas do Blender, poses, rostos, versão leve para longe)
 js/cenario.js       cenário dos mapas: arquitetura e peças do Blender (assets/mapas/), vegetação e entorno
 js/manoplas.js      Manoplas Fulgor: modelo (assets/manoplas.*), poses de quem joga e batida da recarga

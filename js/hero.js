@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { buildGun } from './guns.js';
 import { camoTexture, lookColors, defaultLook } from './profiles.js';
 import { damp, lerp } from './utils.js';
+import { Gait, partArms } from './andar.js';
 import { placeFist, chargePose } from './manoplas.js';
 import { reloadPose, newReload, moveParts, bodyHands, GESTURES } from './arms.js';
 
@@ -83,7 +84,7 @@ function once(key, start) {
   if (!loads.has(key)) loads.set(key, start().catch((e) => { loads.delete(key); throw e; })); // sem rede: tenta de novo depois
   return loads.get(key);
 }
-const bin = (k) => once(k, () => fetchBin(SRC[k]).then(parse));
+const bin = (k) => once(k, () => fetchBin(SRC[k]).then(parse).then((f) => { if (k === 'civis' || k === 'corpo') partArms(f.geo, BONES); return f; }));
 const skinTex = (k) => once(`pele_${k}`, () => new THREE.TextureLoader().loadAsync(SRC[`pele_${k}`]).then((t) => {
   t.flipY = false;
   t.colorSpace = k === 'comandante' ? THREE.SRGBColorSpace : THREE.NoColorSpace; // nos rostos, os canais são máscaras
@@ -253,6 +254,9 @@ const HOLD = {
 };
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _e = new THREE.Euler();
 const _inv = new THREE.Matrix4(), _sh = new THREE.Vector3(), _el = new THREE.Vector3(), _wr = new THREE.Vector3(), _v = new THREE.Vector3();
+const _q2 = new THREE.Quaternion(), _X = new THREE.Vector3(1, 0, 0), _one = new THREE.Vector3(1, 1, 1);
+const TOE = { L: 0.14, R: 0.5 }; // alinha os pés, modelados na base de tiro, com o rumo do corpo
+const CASE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0))); // maleta em pé: alça para cima, de lado para o corpo
 const POLE = { L: new THREE.Vector3(-0.45, -0.9, 0.05), R: new THREE.Vector3(0.85, -0.55, 0.1) }; // para onde os cotovelos abrem
 
 // Silhueta de reserva, só enquanto o modelo não chega.
@@ -281,7 +285,8 @@ export class HeroModel {
     this.look = look;
     this.hero = this.kind === 'soldado' && look.hero === 'comandante';
     this.ready = false;
-    this.phase = Math.random() * 6;
+    this.gait = new Gait();
+    this.phase = 0;
     this.move = 0;
     this.deathT = 0;
     this.poseT = 0;
@@ -364,7 +369,7 @@ export class HeroModel {
     this.rest.aim = new THREE.Vector3(0, 1.42, -0.03);
     for (const n of BONES) if (n !== 'aim') this.body.add(b[n]);
     // os braços foram modelados em duas poses (r e p); cada uma tem as suas juntas de repouso
-    this.armRest = Object.fromEntries(Object.entries(corpo.meta.arm).map(([k, a]) => [k, {
+    this.armRest = Object.fromEntries(Object.entries({ ...corpo.meta.arm, ...(civis && civis.meta.arm) }).map(([k, a]) => [k, {
       uaL: J.shL, faL: V(a.eL), haL: V(a.wL), uaR: J.shR, faR: V(a.eR), haR: V(a.wR),
     }]));
     // matriz inversa de repouso: os ossos nascem sem rotação
@@ -373,6 +378,7 @@ export class HeroModel {
       return new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z);
     }));
     const skel = { r: skeleton('r'), p: skeleton('p') };
+    if (this.armRest.b) skel.b = skeleton('b');
     const mesh = (src, m, arm) => {
       const s = new THREE.SkinnedMesh(src, m);
       s.boundingSphere = src.boundingSphere;
@@ -481,23 +487,26 @@ export class HeroModel {
   }
 
   // Posiciona uma perna: quadril em `hip`, tornozelo em `ank`, joelho dobrando para a frente.
-  leg(s, hip, ank, toe) {
+  // `turn` gira o pé, e a canela e a coxa o acompanham; `face` é o rumo do quadril; `loose`, o quanto anda.
+  leg(s, hip, ank, toe, turn = 0, face = 0, loose = 0) {
     const b = this.b, J = this.J, [l1, l2] = this.len[s];
     _d.copy(ank).sub(hip);
     const L = Math.min(_d.length(), (l1 + l2) * 0.998);
     _d.normalize();
     const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L);
     const h = Math.sqrt(Math.max(l1 * l1 - x * x, 0));
-    _p.set(s === 'R' ? 0.35 : -0.12, 0, -1);
+    _p.set(lerp(s === 'R' ? 0.35 : -0.12, (s === 'R' ? 0.06 : -0.06) - Math.sin(face), loose), 0, -1);
     _p.addScaledVector(_d, -_p.dot(_d)).normalize();
     _k.copy(hip).addScaledVector(_d, x).addScaledVector(_p, h);
     b[`th${s}`].position.copy(hip);
     b[`th${s}`].quaternion.setFromUnitVectors(_h.copy(J[`knee${s}`]).sub(J[`hip${s}`]).normalize(), _a.copy(_k).sub(hip).normalize());
+    if (turn) b[`th${s}`].quaternion.multiply(_q.setFromAxisAngle(_h, -turn * 0.45));
     b[`sh${s}`].position.copy(_k);
     _p.copy(hip).addScaledVector(_d, L); // tornozelo alcançável
     b[`sh${s}`].quaternion.setFromUnitVectors(_h.copy(J[`ank${s}`]).sub(J[`knee${s}`]).normalize(), _a.copy(_p).sub(_k).normalize());
+    if (turn) b[`sh${s}`].quaternion.multiply(_q.setFromAxisAngle(_h, -turn * 0.85));
     b[`ft${s}`].position.copy(_p);
-    b[`ft${s}`].rotation.set(toe, 0, 0);
+    b[`ft${s}`].rotation.set(toe, turn, 0, 'YXZ');
   }
 
   update(dt, c) {
@@ -524,27 +533,27 @@ export class HeroModel {
     // braços de acordo com a situação: armado, mãos ao alto, algemado ou soltos
     const pose = c.pose || null;
     const kneel = pose === 'cuffed' || pose === 'kneel';
-    const grip = kneel ? 'c' : pose === 'surrender' ? 'u' : this.kind === 'civil' ? 'b' : this.armed || 'r';
+    const grip = kneel ? 'c' : pose === 'surrender' ? 'u' : c.carry ? 'p' : this.kind === 'civil' ? 'b' : this.armed || 'r';
     if (grip !== this.grip) this.setGrip(grip);
     if (!this.gunPos[grip]) { this.unarmed(dt, c, kneel); return; }
     this.poseT = 0;
 
-    const b = this.b, J = this.J, R = this.rest, ct = c.crouchT;
-    const speed = Math.hypot(c.vel.x, c.vel.z);
-    this.move = damp(this.move, Math.min(1, speed / 3.2), 9, dt);
-    const mv = this.move;
-    this.phase += dt * (2.6 + speed * 1.55) * Math.min(1, speed);
-    // direção do passo no espaço do corpo (andar de lado e de costas)
-    const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
-    const dx = speed > 0.05 ? (c.vel.x * cs - c.vel.z * sn) / speed : 0;
-    const dz = speed > 0.05 ? (c.vel.x * sn + c.vel.z * cs) / speed : 0;
-    const drop = ct * 0.36 + mv * 0.035 + Math.abs(Math.sin(this.phase)) * 0.025 * mv;
-    const lean = ct * 0.16 + mv * 0.05;
-
-    b.pel.position.copy(R.pel); b.pel.position.y -= drop;
-    b.pel.rotation.set(-lean * 0.4, 0, 0);
+    const b = this.b, R = this.rest, ct = c.crouchT, G = this.gait;
+    const type = this.gunDef && this.gunDef.model.type;
+    const load = c.carry ? 0.35 : this.gunDef ? Math.min(1, Math.max(0, (1 - (this.gunDef.speed || 1)) / 0.34)) : 0;
+    this.pace(dt, c, load);
+    const mv = G.mv;
+    if (c.carry) { this.carrying(dt, c, load); return; }
+    // braços livres: lâmina baixa ao andar, com a outra mão solta
+    const busy = this.busy(c), blade = !HOLD[type] && !this.fists;
+    this.free = damp(this.free || 0, blade && !busy && mv > 0.2 && !(this.swingT < 1) ? 1 : 0, busy ? 14 : 6, dt);
+    const lean = ct * 0.16 + G.lean;
+    b.pel.position.copy(R.pel).add(G.pos); b.pel.position.y -= ct * 0.36;
+    b.pel.rotation.set(-lean * 0.4, SQUARE.pel * mv + G.hip + G.twist, G.roll);
     b.upp.position.copy(b.pel.position);
-    b.upp.rotation.set(-lean - pitch * -0.12, 0, 0);
+    // o peito vai contra o quadril; com a arma baixa, os ombros se abrem para a frente
+    const low = blade ? this.free : (1 - (this.raise ?? 1)) * mv * 0.4;
+    b.upp.rotation.set(-lean - pitch * -0.12, SQUARE.upp * low - G.twist * 0.6, -G.roll * 0.5 - G.tilt);
     // cabeça e braços acompanham o tronco e a mira
     _p.copy(R.aim).sub(R.upp).applyQuaternion(b.upp.quaternion).add(b.upp.position);
     b.aim.position.copy(_p);
@@ -553,20 +562,104 @@ export class HeroModel {
     b.head.position.copy(_p);
     b.head.rotation.set(pitch * 0.75, 0, 0);
     this.holdGun(dt, c, grip);
+    if (this.free > 0.01) this.trailBlade();
+    this.stepLegs(ct, mv, 0);
+  }
 
-    const stride = Math.min(0.34, 0.12 + speed * 0.055) * mv;
+  busy(c) {
+    // quem joga em rede baixa a arma ao correr
+    if (c.isRemote && this.gait.v > 5) return false;
+    return c.lowReady === undefined ? c.state !== 'roam' : !c.lowReady;
+  }
+
+  pace(dt, c, load) {
+    this.gait.step(dt, c, load);
+    this.phase = this.gait.t * Math.PI * 2;
+    this.move = this.gait.mv;
+  }
+
+  // Pés: parados, na base de repouso; andando, sob o quadril, no rumo do movimento.
+  // `square` desfaz a base de tiro de quem está sem arma; `down` ajoelha.
+  stepLegs(ct, mv, square, down = 0) {
+    const b = this.b, J = this.J, R = this.rest, G = this.gait;
+    const w = lerp(0.088, 0.058, G.run), k = Math.max(mv, square);
     for (const s of ['L', 'R']) {
-      const ph = this.phase + (s === 'L' ? 0 : Math.PI);
+      const sd = s === 'R' ? 1 : -1, F = G.foot[s], a0 = J[`ank${s}`];
       const hip = this[`_hip${s}`] || (this[`_hip${s}`] = new THREE.Vector3());
       const ank = this[`_ank${s}`] || (this[`_ank${s}`] = new THREE.Vector3());
       hip.copy(J[`hip${s}`]).sub(R.pel).applyQuaternion(b.pel.quaternion).add(b.pel.position);
-      const a0 = J[`ank${s}`];
-      const back = s === 'R' ? 1 : -1; // parado, a perna direita fica atrás; andando, os pés voltam para baixo do quadril
-      ank.set(a0.x + dx * Math.sin(ph) * stride, a0.y, a0.z * (1 - mv * 0.8) + 0.02 * mv + dz * Math.sin(ph) * stride + ct * back * 0.05);
-      const lift = Math.max(0, -Math.cos(ph)) * mv;
-      ank.y += lift * 0.13;
-      this.leg(s, hip, ank, -lift * 0.35);
+      const sx = lerp(a0.x, sd * 0.115, square), sz = lerp(a0.z, 0.05 + sd * 0.03, square) + ct * sd * 0.05 * (1 - mv);
+      ank.set(
+        lerp(sx, sd * w * Math.cos(G.hip), mv) + G.dx * F.s,
+        a0.y + F.y,
+        lerp(sz, 0.04 - sd * w * Math.sin(G.hip), mv) + G.dz * F.s,
+      );
+      if (down) { ank.x = lerp(ank.x, sd * 0.13, down); ank.y = lerp(ank.y, 0.1, down); ank.z = lerp(ank.z, 0.4, down); }
+      this.leg(s, hip, ank, -F.pitch - down * 1.25, TOE[s] * k * (1 - down) + G.hip, G.hip, mv * (1 - down));
     }
+  }
+
+  // Braço solto, a partir da pose modelada: ombro e cotovelo giram no plano do andar.
+  // `k` mistura com a posição atual; `wrist` dobra o punho.
+  hang(s, rest, sh, el, k = 1, wrist = 0) {
+    const b = this.b, R = this.rest, ua = b[`ua${s}`], fa = b[`fa${s}`], ha = b[`ha${s}`], sd = s === 'R' ? 1 : -1;
+    const baked = rest === this.armRest.b;
+    _sh.copy(rest[`ua${s}`]).sub(R.upp).applyQuaternion(b.upp.quaternion).add(b.upp.position);
+    const set = (bone, from, to, ang, out) => {
+      if (baked) _q.copy(b.upp.quaternion); // já modelado caído ao lado do corpo
+      else _q.setFromUnitVectors(_h.copy(rest[to]).sub(rest[from]).normalize(), _a.set(sd * out, -1, 0).normalize());
+      _q.premultiply(_q2.setFromAxisAngle(_X, ang));
+      bone.quaternion.slerp(_q, k);
+    };
+    set(ua, `ua${s}`, `fa${s}`, sh, 0.17);
+    set(fa, `fa${s}`, `ha${s}`, sh + el, 0.05);
+    ua.position.copy(_sh);
+    fa.position.copy(rest[`fa${s}`]).sub(rest[`ua${s}`]).applyQuaternion(ua.quaternion).add(_sh);
+    ha.position.copy(rest[`ha${s}`]).sub(rest[`fa${s}`]).applyQuaternion(fa.quaternion).add(fa.position);
+    ha.quaternion.slerp(_q.copy(fa.quaternion).premultiply(_q2.setFromAxisAngle(_X, wrist)), k);
+  }
+
+  // Lâmina na mão direita, baixa, enquanto os braços balançam.
+  trailBlade() {
+    const b = this.b, G = this.gait, rest = this.armRest[this.grip], k = this.free, g = this.gunPos[this.grip];
+    const long = this.gunDef.model.type !== 'knife';
+    const r = G.arm('R', long ? 0.55 : 0), l = G.arm('L');
+    this.hang('L', rest, l.sh, l.el, k);
+    this.hang('R', rest, r.sh, r.el + (long ? 0.35 : 0), k, long ? 0.75 : 0.3);
+    // a lâmina segue a mão
+    b.aim.updateMatrix();
+    _m.compose(b.haR.position, b.haR.quaternion, _one).multiply(_inv.makeTranslation(g[0] - rest.haR.x, g[1] - rest.haR.y, g[2] - rest.haR.z));
+    _m2.copy(b.aim.matrix).invert().multiply(_m);
+    _m2.decompose(this.gunHolder.position, this.gunHolder.quaternion, _v);
+  }
+
+  // Carregando algo numa das mãos: arma presa às costas, um braço com a carga e o outro solto.
+  // c.carry = { obj, grip: [x, y, z] } com a alça do objeto; ele continua solto na cena.
+  carrying(dt, c, load) {
+    const b = this.b, R = this.rest, G = this.gait, ct = c.crouchT, rest = this.armRest[this.grip];
+    this.breath = (this.breath || 0) + dt;
+    b.pel.position.copy(R.pel).add(G.pos); b.pel.position.y -= ct * 0.36;
+    this.square(1, -G.lean - ct * 0.16 + Math.sin(this.breath * 1.7) * 0.006, (c.pitch || 0) * 0.5);
+    b.pel.rotation.y += G.hip + G.twist; b.pel.rotation.z = G.roll;
+    // o tronco pende para o lado oposto ao do peso
+    _e.set(b.upp.rotation.x, b.upp.rotation.y - G.twist * 0.7, 0.05 - G.roll * 0.5);
+    b.upp.quaternion.setFromEuler(_e);
+    b.aim.quaternion.copy(b.upp.quaternion);
+    const l = G.arm('L'), r = G.arm('R', 0.7);
+    this.hang('L', rest, l.sh, l.el);
+    this.hang('R', rest, r.sh, 0.08);
+    // fuzil atravessado nas costas, com a coronha para cima
+    b.aim.updateMatrix();
+    _m.makeRotationFromEuler(_e.set(-1.15, Math.PI / 2, 0, 'YXZ'));
+    _m.setPosition(-0.1, 1.2 + G.pos.y - ct * 0.36, 0.2);
+    _m2.copy(b.aim.matrix).invert().multiply(_m).decompose(this.gunHolder.position, this.gunHolder.quaternion, _v);
+    const { obj, grip: [gx, gy, gz] } = c.carry;
+    this.body.updateWorldMatrix(true, false);
+    // centro do punho fechado; a carga pende na vertical e oscila de leve
+    _v.set(0.06, 1.392, -0.455).sub(rest.haR).applyQuaternion(b.haR.quaternion).add(b.haR.position);
+    obj.quaternion.setFromEuler(_e.set(r.sh * 0.35, c.yaw, this.gait.side * 0.03, 'YXZ')).multiply(CASE);
+    obj.position.copy(_v).applyMatrix4(this.body.matrixWorld).sub(_a.set(gx, gy, gz).multiply(obj.scale).applyQuaternion(obj.quaternion));
+    this.stepLegs(ct, G.mv, 1);
   }
 
   // Arma e braços: a arma sobe ao ombro ou descansa no peito, e os braços a acompanham.
@@ -578,7 +671,7 @@ export class HeroModel {
     this.gunHolder.quaternion.identity();
     if (h) {
       // baixa ao patrulhar; sobe ao ver alguém, ao procurar e ao recarregar
-      const busy = c.lowReady === undefined ? c.state !== 'roam' : !c.lowReady;
+      const busy = this.busy(c);
       const loading = w && w.reloading ? w.reloadProgress : 0;
       this.raise = damp(this.raise === undefined ? 1 : this.raise, busy ? 1 : 0, busy ? 13 : 5, dt || 0);
       // ferrolho e telha acompanham o tiro
@@ -588,11 +681,14 @@ export class HeroModel {
       const k = this.raise * (1 - (hung || type === 'launcher' ? 0.15 : 0.55) * rel.tilt), l = 1 - k; // na recarga, a arma desce um pouco do rosto
       const mix = (a, q) => a[q] * k;
       const { up, low } = h;
-      const sway = Math.sin(this.phase) * 0.02 * this.move;
-      this.gunHolder.position.x += mix(up.pos, 0) + low.pos[0] * l;
-      this.gunHolder.position.y += mix(up.pos, 1) + low.pos[1] * l + Math.abs(sway) * l;
+      // a arma balança com o passo: pouco na mira, mais quando está baixa ou pesa
+      const heavy = hung || type === 'launcher' ? 1 : 0;
+      const sway = Math.sin(this.phase) * (0.012 + 0.04 * l + 0.02 * heavy) * this.move;
+      const dip = Math.cos(this.phase * 2 + 0.9) * (0.003 + 0.012 * l + 0.006 * heavy) * this.move;
+      this.gunHolder.position.x += mix(up.pos, 0) + low.pos[0] * l + sway * 0.35;
+      this.gunHolder.position.y += mix(up.pos, 1) + low.pos[1] * l + dip;
       this.gunHolder.position.z += mix(up.pos, 2) + low.pos[2] * l;
-      _e.set(mix(up.rot, 0) + low.rot[0] * l + 0.05 * rel.knock + (hung ? 0 : 0.45) * rel.tilt, mix(up.rot, 1) + low.rot[1] * l + sway - (hung ? 0 : 0.35) * rel.tilt * this.raise, mix(up.rot, 2) + low.rot[2] * l - (hung ? 0 : 0.35) * rel.tilt);
+      _e.set(mix(up.rot, 0) + low.rot[0] * l + 0.05 * rel.knock + (hung ? 0 : 0.45) * rel.tilt + dip * 1.5, mix(up.rot, 1) + low.rot[1] * l + sway - (hung ? 0 : 0.35) * rel.tilt * this.raise, mix(up.rot, 2) + low.rot[2] * l + sway * 0.8 - (hung ? 0 : 0.35) * rel.tilt);
       if (type === 'launcher') { // traz a boca do tubo para perto, ao alcance da mão
         _e.x -= 0.75 * rel.tilt; _e.y += 0.75 * rel.tilt;
         this.gunHolder.position.x += 0.1 * rel.tilt; this.gunHolder.position.y -= 0.14 * rel.tilt; this.gunHolder.position.z += 0.2 * rel.tilt;
@@ -621,7 +717,7 @@ export class HeroModel {
   // Manoplas: cada punho tem o seu alvo; o antebraço de metal segue do punho ao cotovelo.
   guard(dt, c) {
     const b = this.b, w = c.weapon, rest = this.armRest[this.armed];
-    const busy = c.lowReady === undefined ? c.state !== 'roam' : !c.lowReady;
+    const busy = c.pos ? this.busy(c) : !c.lowReady;
     const R = chargePose(w && w.reloading ? w.reloadProgress : 0);
     this.raise = damp(this.raise === undefined ? 1 : this.raise, busy ? 1 : 0, busy ? 13 : 5, dt || 0);
     const since = w && w.sinceShot != null ? w.sinceShot : 9;
@@ -682,37 +778,22 @@ export class HeroModel {
 
   // Rendido (de pé, mãos ao alto), ajoelhado com as mãos para trás ou andando com os braços soltos.
   unarmed(dt, c, kneel) {
-    const b = this.b, J = this.J, R = this.rest;
+    const b = this.b, R = this.rest;
     this.poseT = dt ? Math.min(1, this.poseT + dt * 2.6) : 1;
     const e = this.poseT * this.poseT * (3 - 2 * this.poseT);
     const down = this.kneelT = damp(this.kneelT || 0, kneel ? 1 : 0, 7, dt || 1);
-    const speed = Math.hypot(c.vel.x, c.vel.z);
-    this.move = damp(this.move, Math.min(1, speed / 3.2), 9, dt);
-    const mv = this.move * (1 - down);
-    this.phase += dt * (2.6 + speed * 1.55) * Math.min(1, speed);
+    this.pace(dt, c, 0);
+    const G = this.gait, mv = G.mv * (1 - down);
     this.breath = (this.breath || 0) + dt;
-    b.pel.position.copy(R.pel);
-    b.pel.position.y -= down * 0.43 + mv * 0.03 + Math.abs(Math.sin(this.phase)) * 0.02 * mv;
-    this.square(e, -0.05 * mv - down * 0.1 + Math.sin(this.breath * 1.7) * 0.008, (c.pitch || 0) * 0.4 - down * 0.28);
-    const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
-    const dx = speed > 0.05 ? (c.vel.x * cs - c.vel.z * sn) / speed : 0;
-    const dz = speed > 0.05 ? (c.vel.x * sn + c.vel.z * cs) / speed : 0;
-    const stride = Math.min(0.32, 0.12 + speed * 0.055) * mv;
-    for (const s of ['L', 'R']) {
-      const sd = s === 'R' ? 1 : -1;
-      const ph = this.phase + (s === 'L' ? 0 : Math.PI);
-      const hip = this[`_hip${s}`] || (this[`_hip${s}`] = new THREE.Vector3());
-      const ank = this[`_ank${s}`] || (this[`_ank${s}`] = new THREE.Vector3());
-      hip.copy(J[`hip${s}`]).sub(R.pel).applyQuaternion(b.pel.quaternion).add(b.pel.position);
-      const a0 = J[`ank${s}`];
-      ank.set(sd * 0.12 + dx * Math.sin(ph) * stride, a0.y, lerp(a0.z, 0.05 + sd * 0.03, e) + dz * Math.sin(ph) * stride);
-      const lift = Math.max(0, -Math.cos(ph)) * mv;
-      ank.y += lift * 0.12;
-      ank.x = lerp(ank.x, sd * 0.13, down);
-      ank.y = lerp(ank.y, 0.1, down);
-      ank.z = lerp(ank.z, 0.4, down);
-      this.leg(s, hip, ank, -lift * 0.35 - down * 1.25);
+    b.pel.position.copy(R.pel).addScaledVector(G.pos, 1 - down);
+    b.pel.position.y -= down * 0.43 - 0.022 * e * (1 - G.mv) * (1 - down);
+    this.square(e, -G.lean * (1 - down) - down * 0.1 + Math.sin(this.breath * 1.7) * 0.008, (c.pitch || 0) * 0.4 - down * 0.28);
+    if (mv > 0.001) {
+      b.pel.rotation.y += (G.hip + G.twist) * (1 - down); b.pel.rotation.z = G.roll * (1 - down);
+      b.upp.quaternion.premultiply(_q.setFromEuler(_e.set(0, -G.twist * 0.8, -G.roll * 0.5, 'XYZ')));
     }
+    if (this.grip === 'b') for (const s of ['L', 'R']) { const a = G.arm(s); this.hang(s, this.armRest.b, a.sh, a.el - 0.1 * (1 - mv)); }
+    this.stepLegs(0, mv, e, down);
   }
 
   // Queda conforme o tiro recebido (mortes.js).

@@ -111,18 +111,18 @@ export function finale(m, prog) {
   };
   const kase = m.evidObj;
   let falcao = null;
-  const carry = () => { const b = team[0]; kase.position.set(b.pos.x + 0.42, b.pos.y + 0.42, b.pos.z + 0.1); kase.rotation.set(0, Math.PI / 2, 0); kase.scale.setScalar(0.6); };
   const calm = (b) => { b.state = 'roam'; b.target = null; b.targetVisible = false; b.pitch = 0; b.ctrl = null; b.pose = null; b.crouching = false; b.crouchT = 0; b.vel.set(0, 0, 0); };
   return [
     // 1. os agentes deixam o templo
     { ...script([['Agente Lima', lost ? 'Provas na mão. Estamos saindo, e nem todos vão andando.' : 'Provas na mão. Os três estão de pé. Estamos saindo.']]),
-      start() { team.forEach((b, i) => { calm(b); b.pos.set(X(lane(i)), 0, X(2.2 - (i % 2) * 0.7)); b.yaw = Math.PI; }); },
-      tick(dt) { team.forEach((b) => walk(b, X(6.6), dt, 1.5)); carry(); },
+      start() { team.forEach((b, i) => { calm(b); b.pos.set(X(lane(i)), 0, X(2.2 - (i % 2) * 0.7)); b.yaw = Math.PI; }); if (team[0]) team[0].carry = { obj: kase, grip: kase.userData.handle }; },
+      tick(dt) { team.forEach((b) => walk(b, X(6.6), dt, 1.5)); },
       cam: glide(at(23.2, 9.2, 1.5), at(22.8, 8.6, 1.3), at(21.6, 3, 1.5), at(21.6, 5, 1.2), 46) },
     // 2. as provas recuperadas
     { ...script([['Agente Lima', 'Contratos, nomes, contas. Está tudo aqui, Central.']]),
       start() {
-        kase.scale.setScalar(1); kase.rotation.set(0, 0.35, 0); kase.position.set(X(21.6), 0, X(7.2));
+        if (team[0]) team[0].carry = null;
+        kase.rotation.set(0, 0.35, 0); kase.position.set(X(21.6), 0, X(7.2));
         if (kase.userData.lid) kase.userData.lid.rotation.x = -1.9;
         team.forEach((b, i) => { b.pos.set(X(21.6 + [0, -0.75, 0.75][i]), 0, X(6.4)); b.yaw = Math.PI; b.crouchT = i ? 0 : 1; });
       },
