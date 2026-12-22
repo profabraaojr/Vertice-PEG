@@ -31,11 +31,13 @@ export function buildHeavy(md, k, out, sub, M) {
       triggerGuard(k, -0.004, 0.066, -0.013, -0.05, body, steelDark);
       // empunhadura de apoio sob o feixe (barra horizontal com suporte)
       k.box(0.03, 0.05, 0.03, 0, -0.012, 0.22, body, { b: 0.004 });
-      k.tube(0.013, 0.2, 0.37, -0.04, rubber, { seg: 14 });
-      for (const u of [0.2, 0.37]) k.disc(0.013, u, -0.04, steelDark, { back: u < 0.3, seg: 14 });
+      k.tube(0.019, 0.2, 0.37, -0.04, rubber, { seg: 14 });
+      for (const u of [0.2, 0.37]) k.disc(0.019, u, -0.04, steelDark, { back: u < 0.3, seg: 14 });
       // caixa de munição à esquerda e calha de alimentação até a carcaça
-      k.box(0.085, 0.13, 0.17, -0.115, -0.02, 0.03, od, { b: 0.008 });
-      k.box(0.088, 0.014, 0.174, -0.115, 0.048, 0.03, mat('polymer', 0x2f3324), { b: 0.004 });
+      out.mag = sub((s) => {
+        s.box(0.085, 0.13, 0.17, -0.115, -0.02, 0.03, od, { b: 0.008 });
+        s.box(0.088, 0.014, 0.174, -0.115, 0.048, 0.03, mat('polymer', 0x2f3324), { b: 0.004 });
+      });
       for (let i = 0; i < 6; i++) {
         const t = i / 5;
         k.box(0.03, 0.03, 0.035, -0.11 + t * 0.06, 0.06 + Math.sin(t * Math.PI) * 0.035, 0.05 + t * 0.05, body, { b: 0.004, rz: 0.4 - t * 0.8 });
