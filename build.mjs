@@ -25,6 +25,11 @@ html = html.replace('<script src="vendor/peerjs.min.js"></script>', () => `<scri
 // foto do professor embutida (o arquivo único não tem a pasta assets ao lado)
 const prof = fs.readFileSync('assets/professor.jpg').toString('base64');
 for (const q of ["'", '"', '`']) html = html.split(`${q}assets/professor.jpg${q}`).join(`${q}data:image/jpeg;base64,${prof}${q}`);
+// personagem Comandante: malha e textura embutidas
+for (const [f, mime] of [['comandante.bin', 'application/octet-stream'], ['comandante.jpg', 'image/jpeg']]) {
+  const d = fs.readFileSync(`assets/${f}`).toString('base64');
+  for (const q of ["'", '"', '`']) html = html.split(`${q}assets/${f}${q}`).join(`${q}data:${mime};base64,${d}${q}`);
+}
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/vertice.html', html);
 console.log(`dist/vertice.html gerado (${(html.length / 1024).toFixed(0)} KB)`);

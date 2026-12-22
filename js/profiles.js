@@ -50,6 +50,11 @@ export const CAMOS = [
   { id: 'noturno', name: 'Noturno', kind: 'blobs', colors: ['#1c2430', '#0e1218', '#2e3a4c', '#3b4656'] },
 ];
 
+// Personagens prontos: têm corpo e rosto próprios (js/hero.js); do perfil, usam só a camuflagem.
+export const HEROES = [
+  { id: 'none', name: 'Personalizado' },
+  { id: 'comandante', name: 'Comandante' },
+];
 // Equipamento de cabeça e rosto (só visual; não protege). Todos livres desde o início.
 export const HEADGEAR = [
   { id: 'none', name: 'Nenhum' },
@@ -87,7 +92,7 @@ function hash(str) {
 export function defaultLook(name) {
   const r = mulberry32(hash(name || 'Jogador'));
   const pick = (list) => list[Math.floor(r() * list.length)].id;
-  return { skin: pick(SKINS), eyes: pick(EYES.slice(0, 4)), hair: pick(HAIRS), hairColor: pick(HAIR_COLORS.slice(0, 4)), camo: 'mata', head: 'none', face: 'none', gear: 'g1', swat: false };
+  return { skin: pick(SKINS), eyes: pick(EYES.slice(0, 4)), hair: pick(HAIRS), hairColor: pick(HAIR_COLORS.slice(0, 4)), camo: 'mata', head: 'none', face: 'none', gear: 'g1', swat: false, hero: 'none' };
 }
 
 // Valida dados de aparência (inclusive os recebidos pela rede).
@@ -98,7 +103,7 @@ export function sanitizeLook(look, name = '') {
     skin: pickId(SKINS, l.skin, d.skin), eyes: pickId(EYES, l.eyes, d.eyes), hair: pickId(HAIRS, l.hair, d.hair),
     hairColor: pickId(HAIR_COLORS, l.hairColor, d.hairColor), camo: pickId(CAMOS, l.camo, d.camo),
     head: pickId(HEADGEAR, l.head, 'none'), face: gearConflict(l.head, l.face) ? 'none' : pickId(FACEGEAR, l.face, 'none'),
-    gear: pickId(GEAR_COLORS, l.gear, 'g1'), swat: l.swat === true,
+    gear: pickId(GEAR_COLORS, l.gear, 'g1'), swat: l.swat === true, hero: pickId(HEROES, l.hero, 'none'),
   };
 }
 

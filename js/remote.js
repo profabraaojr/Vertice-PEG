@@ -2,7 +2,7 @@
 // representa todos os demais (anfitrião, outros convidados e bots).
 import * as THREE from 'three';
 import { Combatant } from './combatant.js';
-import { CharacterModel } from './models.js';
+import { makeCharacter } from './models.js';
 import { WEAPONS } from './config.js';
 import { angleDiff, lerp } from './utils.js';
 
@@ -11,7 +11,7 @@ export class Proxy extends Combatant {
     super(opts);
     this.isRemote = true;
     this.peerId = opts.peerId ?? null;
-    this.model = new CharacterModel(opts.color, opts.look || null);
+    this.model = makeCharacter(opts.color, opts.look || null);
     this.target = new THREE.Vector3();
     this.targetYaw = 0;
     this.targetPitch = 0;

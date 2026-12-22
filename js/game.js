@@ -12,7 +12,7 @@ import { settings } from './settings.js';
 import { cellToWorld } from './map.js';
 import { DEG, rand, pick, shuffle, clamp, lerp, damp, rayAABB } from './utils.js';
 import { installCoop, EMPTY_INPUT } from './coop.js';
-import { defaultLook, playerName, activeProfile } from './profiles.js';
+import { defaultLook, playerName, activeProfile, activeLook } from './profiles.js';
 
 const _o = new THREE.Vector3();
 const _d = new THREE.Vector3();
@@ -187,7 +187,10 @@ export class Game {
       const look = defaultLook(bname);
       const hk = [...bname].reduce((a, ch) => a + ch.charCodeAt(0), 0);
       if (hk % 2) { look.head = ['tatico', 'classico', 'tatico', 'antidist', 'fleece'][hk % 5]; look.face = look.head === 'tatico' ? ['none', 'balaclava', 'tela'][hk % 3] : 'none'; look.gear = ['g1', 'g2', 'g3', 'g4', 'g5'][(hk >> 1) % 5]; }
-      const bot = new Bot({ id: i + 1, name: bname, team, color, look }, this.config.difficulty);
+      // o Comandante entra como aliado nas partidas em equipe, se o jogador não estiver com ele
+      const cmd = mode === 'team' && !room && i === 0 && aBots > 0 && !guests.length && (activeLook() || {}).hero !== 'comandante' && activeProfile() !== 'Comandante';
+      if (cmd) look.hero = 'comandante';
+      const bot = new Bot({ id: i + 1, name: cmd ? 'Comandante' : bname, team, color, look }, this.config.difficulty);
       bot.look = look;
       bot.setLoadout(weightedPrimary(), pick(SECONDARY_IDS), mode === 'training', pick(MELEE_IDS));
       bot.passive = mode === 'training' && !this.config.botsShoot;

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { lerp, damp } from './utils.js';
 import { buildGun } from './guns.js';
 import { camoTexture, lookColors } from './profiles.js';
+import { HeroModel } from './hero.js';
 
 const matCache = new Map();
 export function stdMat(color, rough = 0.6, metal = 0.3, extra = {}) {
@@ -72,6 +73,9 @@ function swatMat(text = 'SWAT') {
 export { buildGun } from './guns.js';
 
 // ---------- personagem ----------
+// Escolhe o modelo: personagem pronto (look.hero) ou o personalizado. No modo história vale o estilo.
+export const makeCharacter = (color, look = null, style = null) => (look && look.hero && look.hero !== 'none' && !style ? new HeroModel(color, look) : new CharacterModel(color, look, style));
+
 export class CharacterModel {
   // look (opcional): aparência de um perfil. Sem ele, o personagem usa capacete e máscara.
   // style (modo história): 'swat' (farda da unidade), 'crim' (Crakem) ou 'civil' (refém)

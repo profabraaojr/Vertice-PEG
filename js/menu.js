@@ -8,7 +8,7 @@ import { CAMPAIGN, missionById, storyProgress } from './story.js';
 import { isTouchDevice } from './touch.js';
 import { trainingBest } from './training.js';
 import { progress, reportMatch, fetchTop100, deleteMine, rankingConfigured } from './ranking.js';
-import { SKINS, EYES, HAIRS, HAIR_COLORS, CAMOS, HEADGEAR, FACEGEAR, GEAR_COLORS, gearConflict, getLook, defaultLook, sanitizeLook, activeProfile, camoCanvas, cleanNickname, nicknameProblem, saveProfile, deleteProfile } from './profiles.js';
+import { HEROES, SKINS, EYES, HAIRS, HAIR_COLORS, CAMOS, HEADGEAR, FACEGEAR, GEAR_COLORS, gearConflict, getLook, defaultLook, sanitizeLook, activeProfile, camoCanvas, cleanNickname, nicknameProblem, saveProfile, deleteProfile } from './profiles.js';
 
 const $ = (id) => document.getElementById(id);
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
@@ -422,6 +422,7 @@ export class Menu {
       b.addEventListener('click', () => { if (!b.disabled) this.pfSet({ [key]: o.id }); });
       box.appendChild(b);
     });
+    chips($('pf-hero'), HEROES, 'hero');
     chips($('pf-head'), HEADGEAR, 'head');
     chips($('pf-facegear'), FACEGEAR, 'face');
     swatches($('pf-gear'), GEAR_COLORS, 'gear');
@@ -431,7 +432,7 @@ export class Menu {
       const head = Math.random() < 0.5 ? 'none' : r(HEADGEAR);
       let face = Math.random() < 0.6 ? 'none' : r(FACEGEAR);
       if (gearConflict(head, face)) face = 'none';
-      this.pfSet({ skin: r(SKINS), eyes: r(EYES), hair: r(HAIRS), hairColor: r(HAIR_COLORS), camo: r(CAMOS), head, face, gear: r(GEAR_COLORS) });
+      this.pfSet({ skin: r(SKINS), eyes: r(EYES), hair: r(HAIRS), hairColor: r(HAIR_COLORS), camo: r(CAMOS), head, face, gear: r(GEAR_COLORS), hero: 'none' });
     });
     const nick = $('pf-nick');
     nick.addEventListener('input', () => { this.pfDraftName = nick.value; this.renderProfiles(false); });
@@ -484,13 +485,17 @@ export class Menu {
     const problem = this.pfDraftName ? nicknameProblem(this.pfDraftName) : '';
     const mark = (id, v) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === v));
     mark('pf-skin', look.skin); mark('pf-eyes', look.eyes); mark('pf-hair', look.hair); mark('pf-haircolor', look.hairColor); mark('pf-camo', look.camo);
-    mark('pf-head', look.head); mark('pf-facegear', look.face); mark('pf-gear', look.gear); mark('pf-swat', look.swat ? '1' : '0');
+    mark('pf-hero', look.hero); mark('pf-head', look.head); mark('pf-facegear', look.face); mark('pf-gear', look.gear); mark('pf-swat', look.swat ? '1' : '0');
     // combinações que não encaixam ficam indisponíveis
     $('pf-facegear').querySelectorAll('button').forEach((b) => { b.disabled = gearConflict(look.head, b.dataset.v); b.title = b.disabled ? 'Não encaixa com o equipamento de cabeça escolhido' : ''; });
     $('pf-head').querySelectorAll('button').forEach((b) => { b.disabled = gearConflict(b.dataset.v, look.face); b.title = b.disabled ? 'Não encaixa com a máscara de gás' : ''; });
     // cabelo escondido sob capacete, capuz ou balaclava
     const hidden = look.head !== 'none' || look.face === 'balaclava';
     $('pf-hair').closest('.pf-row').classList.toggle('dim', hidden);
+    // personagem pronto: só a camuflagem da farda pode mudar
+    const hero = look.hero !== 'none';
+    for (const id of ['pf-skin', 'pf-eyes', 'pf-haircolor', 'pf-head', 'pf-facegear', 'pf-gear', 'pf-swat']) $(id).closest('.pf-row').classList.toggle('hidden', hero);
+    $('pf-hair').closest('.pf-row').classList.toggle('hidden', hero);
     $('pf-name').textContent = name || 'Seu apelido';
     const msg = $('pf-nick-msg');
     msg.textContent = problem || 'De 2 a 16 caracteres. Aparece para os outros jogadores e no ranking; evite usar o nome completo.';
@@ -511,6 +516,7 @@ export class Menu {
     if (!this.pfDrag) this.pfYaw += dt * 0.5;
     const look = this.pfDraft || getLook();
     const color = 0xff7a2f;
+    this.app.preview.onReady = () => { this.pfDirty = true; };
     this.app.preview.renderCharacter(look, color, body, this.pfYaw, false);
     if (this.pfDirty) { this.app.preview.renderCharacter(look, color, face, 0, true); this.pfDirty = false; }
   }

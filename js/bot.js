@@ -1,7 +1,7 @@
 // Bots: percepção (visão e audição), navegação, combate e reação a dano.
 import * as THREE from 'three';
 import { Combatant, STAND_H, CROUCH_H } from './combatant.js';
-import { CharacterModel } from './models.js';
+import { makeCharacter } from './models.js';
 import { DIFFICULTY } from './config.js';
 import { angleDiff, clamp, rand, randInt, gauss, DEG, approach, lerp } from './utils.js';
 
@@ -11,7 +11,7 @@ export class Bot extends Combatant {
   constructor(opts, difficulty) {
     super(opts);
     this.diff = DIFFICULTY[difficulty] || DIFFICULTY.soldado;
-    this.model = new CharacterModel(opts.color, opts.look || null, opts.style || null);
+    this.model = makeCharacter(opts.color, opts.look || null, opts.style || null);
     this.state = 'roam';
     this.path = null;
     this.pathIdx = 0;
