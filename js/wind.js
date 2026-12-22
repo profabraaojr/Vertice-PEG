@@ -145,6 +145,16 @@ export function windDeflect(d, def, D, wind) {
   return d.normalize();
 }
 
+// Queda do projétil: a arma é regulada para 50 m; além disso o tiro cai, e mais ainda nas armas lentas
+// (a 100 m: cerca de 5 cm no fuzil, 18 cm na pistola). Feixes de energia não caem.
+const ZERO = 50;
+export function dropDeflect(d, def, D) {
+  const b = ballisticsOf(def);
+  if (def.beam || D <= ZERO) return d;
+  d.y -= (9.81 / (2 * b.v * b.v)) * (D - ZERO) * Math.hypot(d.x, d.z);
+  return d.normalize();
+}
+
 // ------------------------------------------------------------------ biruta
 // Mastro, aro giratório e tecido em 5 gomos (laranja e branco, como nas birutas de aeródromo).
 // O tecido infla e se levanta conforme a velocidade (estendido por volta de 7,5 m/s), aponta

@@ -8,6 +8,7 @@ import { activeLayout, onLayoutChange } from './touchlayout.js';
 import { Lobby } from './lobby.js';
 import { Chat } from './chat.js';
 import { buildMap, MAPS } from './map.js';
+import { foliageTime, foliageWind, preloadScenery } from './cenario.js';
 import { World } from './physics.js';
 import { Nav } from './nav.js';
 import { AudioEngine } from './audio.js';
@@ -56,9 +57,9 @@ class App {
     this.camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.05, 500);
     this.camera.rotation.order = 'YXZ';
 
-    this.map = buildMap(this.scene, this.renderer, MAPS[settings.match.map] ? settings.match.map : 'ferrugem');
+    this.map = buildMap(this.scene, this.renderer, MAPS[settings.match.map] ? settings.match.map : 'ferrugem', settings.quality === 'baixa');
     this.nv = false;
-    this.world = new World(this.map.boxes);
+    this.world = new World(this.map.boxes, this.map.half);
     this.nav = new Nav(this.map.walk);
     this.audio = new AudioEngine();
     this.input = new Input(canvas);
@@ -164,13 +165,14 @@ class App {
   // Troca o cenário: descarta o atual e monta o escolhido, com colisores e navegação novos.
   loadMap(id) {
     if (!MAPS[id]) id = 'ferrugem';
-    if (this.map && this.map.id === id) return;
+    const low = settings.quality === 'baixa';
+    if (this.map && this.map.id === id && this.map.low === low) return;
     this.setNightVision(false);
     this.game.cleanup();
     this.effects.clear();
     this.map.dispose();
-    this.map = buildMap(this.scene, this.renderer, id);
-    this.world = new World(this.map.boxes);
+    this.map = buildMap(this.scene, this.renderer, id, low);
+    this.world = new World(this.map.boxes, this.map.half);
     this.nav = new Nav(this.map.walk);
     this.game.map = this.map;
     this.game.world = this.world;
@@ -197,7 +199,7 @@ class App {
   applySettings() {
     const q = QUALITY[settings.quality] || QUALITY.alta;
     const r = this.renderer;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, q.pixelRatio) * settings.renderScale;
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, q.pixelRatio) * settings.renderScale * (this.autoScale ??= 1);
     r.setPixelRatio(this.pixelRatio);
     if (r.shadowMap.enabled !== q.shadows) {
       r.shadowMap.enabled = q.shadows;
@@ -501,9 +503,22 @@ class App {
   }
 
   // ---------- laço ----------
+  // Aparelho lento: se a partida fica abaixo de ~28 quadros por segundo, a resolução cai aos poucos (até 60%).
+  adaptResolution(dt) {
+    if (this.state !== 'playing' || !this.map.scenery || dt > 0.5) { this.slowT = this.slowN = 0; return; }
+    this.slowT += dt; this.slowN++;
+    if (this.slowT < 2.5) return;
+    const mean = this.slowT / this.slowN;
+    this.slowT = this.slowN = 0;
+    if (mean < 0.036 || this.autoScale <= 0.6) return;
+    this.autoScale = Math.max(0.6, this.autoScale * 0.85);
+    this.applySettings();
+  }
+
   frame(now) {
     let dt = (now - this.last) / 1000;
     this.last = now;
+    this.adaptResolution(dt);
     if (dt > 0.05) dt = 0.05;
     if (dt < 0) dt = 0;
 
@@ -522,7 +537,7 @@ class App {
     } else if (this.state === 'menu' || this.state === 'ended') {
       this.menuT += dt;
       const a = this.menuT * 0.045 + 0.6;
-      this.camera.position.set(Math.cos(a) * 30, 15 + Math.sin(this.menuT * 0.2) * 2, Math.sin(a) * 30);
+      this.camera.position.set(Math.cos(a) * 34, 15 + Math.sin(this.menuT * 0.2) * 2, Math.sin(a) * 34);
       this.camera.lookAt(0, 1.5, 0);
       if (this.camera.fov !== settings.fov) { this.camera.fov = settings.fov; this.camera.updateProjectionMatrix(); }
       this.effects.update(dt);
@@ -531,9 +546,16 @@ class App {
     if (this.menu.current === 'screen-loadout') this.menu.tickPreview(dt);
     if (this.menu.current === 'screen-profile') this.menu.tickProfile(dt);
 
+    foliageTime.value += dt;
+    foliageWind.value = 0.35 + Math.min(1.3, (this.game.wind ? this.game.wind.speed : 2) * 0.16);
+    this.map.followSun(this.camera, this.state === 'menu' || this.state === 'ended');
     HeroModel.eye.copy(this.camera.position);
     HeroModel.zoom = Math.tan((this.camera.fov * Math.PI) / 360) / 0.7;
     const r = this.renderer;
+    // sombras do sol refeitas em quadros alternados: metade do custo, sem diferença visível
+    this.odd = !this.odd;
+    r.shadowMap.autoUpdate = false;
+    r.shadowMap.needsUpdate = this.odd || !this.map.sun.shadow.map;
     r.clear();
     r.toneMappingExposure = this.map.exposure * (this.nv ? 4.5 : 1);
     r.render(this.scene, this.camera);

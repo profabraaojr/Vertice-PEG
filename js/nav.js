@@ -62,7 +62,7 @@ export class Nav {
     open.push(start);
     let found = false;
     let iter = 0;
-    while (open.length && iter++ < 2000) {
+    while (open.length && iter++ < N * N) {
       // menor f (lista pequena: busca linear é suficiente)
       let bi = 0;
       for (let i = 1; i < open.length; i++) if (f[open[i]] < f[open[bi]]) bi = i;

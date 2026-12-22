@@ -6,6 +6,7 @@
 // - pontos de coleta nas partidas (equipe e mata-mata): a foto do professor, em local sorteado,
 //   entrega a metralhadora rotativa Ciclone R6; uma caixa de armamento, em outro local, entrega a bazuca. Uma pessoa
 //   por vez fica com cada arma; quando ela cai, o ponto reaparece em outro lugar.
+import { release } from './utils.js';
 import * as THREE from 'three';
 import { WEAPONS } from './config.js';
 import { WeaponInstance } from './weapon.js';
@@ -60,7 +61,9 @@ export class Ordnance {
     const g = this.game;
     const rk = def.rocket;
     const mesh = rocketMesh();
-    mesh.position.copy(o).addScaledVector(d, 0.6);
+    // colado na parede, o foguete explode nela em vez de nascer do outro lado
+    const wall = g.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, 0.7);
+    mesh.position.copy(o).addScaledVector(d, wall ? Math.max(0, wall.t - 0.05) : 0.6);
     mesh.lookAt(_a.copy(mesh.position).sub(d)); // o nariz (-z local) aponta para d
     g.scene.add(mesh);
     const r = { id: id || this.seq++, shooter, def, pos: mesh.position, vel: d.clone().multiplyScalar(rk.speed), life: rk.life, age: 0, mesh, visual };
@@ -144,7 +147,7 @@ export class Ordnance {
       if (self) dmg *= rk.self;
       const dir = _a.set(c.pos.x - p.x, 0.4, c.pos.z - p.z).normalize();
       // empurrão (jogador local e bots; convidados controlam a própria posição)
-      if (c.vel && !c.isRemote) { const push = 7 * (1 - dist / rk.radius); c.vel.x += dir.x * push; c.vel.z += dir.z * push; if (c.vel.y !== undefined) c.vel.y += push * 0.4; }
+      if (c.vel && !c.isRemote) { const push = 7 * (1 - dist / rk.radius); c.vel.x += dir.x * push; c.vel.z += dir.z * push; if (c.vel.y !== undefined) c.vel.y += push * 0.4; c.onGround = false; }
       g.applyDamage(c, dmg, shooter, 'body', dir.clone(), def);
     }
     g.fxPush({ k: 'ex', id: -1, rid: id, p: [p.x, p.y, p.z], n: [n.x, n.y, n.z] });
@@ -301,7 +304,7 @@ export class HeavyPickups {
   }
 
   dispose() {
-    for (const it of Object.values(this.items)) it.group.removeFromParent();
+    for (const it of Object.values(this.items)) release(it.group);
     const el = document.getElementById('pk-prompt');
     if (el) el.classList.add('hidden');
   }

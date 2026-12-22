@@ -33,7 +33,8 @@ export class WeaponInstance {
   get spunUp() { return !this.def.spin || (this.spinT >= 0.98 && !this.overheated); }
 
   update(dt) {
-    if (this.cooldown > 0) this.cooldown -= dt;
+    // a sobra do quadro passa para o próximo tiro: a cadência não depende dos quadros por segundo
+    this.cooldown = this.cooldown > 0 ? this.cooldown - dt : 0;
     this.sinceShot += dt;
     if (this.sinceShot > 0.08) this.spreadAdd = Math.max(0, this.spreadAdd - this.def.spreadRecover * dt);
     if (this.sinceShot > 0.28 && this.shotsFired > 0) this.shotsFired = Math.max(0, this.shotsFired - dt * 18);
@@ -58,7 +59,7 @@ export class WeaponInstance {
   fire() {
     if (this.def.melee) { this.swing(false); return; }
     this.mag--;
-    this.cooldown = 60 / this.def.rpm;
+    this.cooldown = Math.max(-0.05, Math.min(0, this.cooldown)) + 60 / this.def.rpm;
     this.shotsFired++;
     this.sinceShot = 0;
     this.spreadAdd = Math.min(this.def.maxSpread, this.spreadAdd + this.def.perShot);

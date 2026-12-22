@@ -209,7 +209,7 @@ Com perfil criado, os pontos também vão para o **Ranking** (menu principal), q
 
 ## Mapas
 
-A tela **Jogar** (e a sala cooperativa) permite escolher entre quatro mapas, todos com 72 × 72 m e bases simétricas:
+A tela **Jogar** (e a sala cooperativa) permite escolher entre quatro mapas, todos com 104 × 104 m, bases simétricas e cenário modelado no Blender:
 
 | Mapa | Ambiente |
 |---|---|
@@ -332,6 +332,7 @@ js/ranking.js       pontos, níveis e ranking TOP 100 (Supabase)
 supabase/ranking.sql tabela e funções do ranking (executar no painel do Supabase)
 js/preview.js       prévia 3D das armas no arsenal
 js/hero.js          personagens com corpo humano (malhas do Blender, poses, rostos, versão leve para longe)
+js/cenario.js       cenário dos mapas: arquitetura e peças do Blender (assets/mapas/), vegetação e entorno
 js/manoplas.js      Manoplas Fulgor: modelo (assets/manoplas.*), poses de quem joga e batida da recarga
 js/arms.js          braços em primeira pessoa (luvas do Blender, manga que dobra) e gestos de cada arma (tabela GESTURES), usados também pelos bots
 js/models.js        ponto de entrada dos personagens e das armas

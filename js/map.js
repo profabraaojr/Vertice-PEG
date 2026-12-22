@@ -2,10 +2,13 @@
 import * as THREE from 'three';
 import * as TX from './textures.js';
 import { mulberry32 } from './utils.js';
+import { loadScenery } from './cenario.js';
 
 export const CELL = 2;
-export const N = 36;
-export const HALF = (N * CELL) / 2; // 36 m
+// Lado do mapa carregado, em células. Os mapas de combate têm 52 (104 m); o Centro de Treinamento, 36.
+export let N = 36;
+export let HALF = (N * CELL) / 2;
+export let PAD = 0; // células acrescentadas em volta do miolo de 36 (as missões usam as coordenadas do miolo)
 export const WALL_H = 5;
 
 /*
@@ -125,21 +128,61 @@ const TOP_RANGE = [
 function mirrorRow(r) {
   return r.split('').reverse().map((ch) => (ch === 'Z' ? 'A' : ch === 'A' ? 'Z' : ch)).join('');
 }
-const makeLayout = (top) => (top.length >= N ? top.slice() : [...top, ...top.slice().reverse().map(mirrorRow)]);
+/*
+ * Área externa dos mapas de combate: um anel de 8 células em volta do miolo de 36 x 36.
+ * north = 7 linhas (sem as bordas); west/east = faixas laterais; gate* = passagens abertas no muro
+ * antigo. As bases passam para os cantos do anel. A metade de baixo continua sendo o espelho.
+ */
+const RINGS = {
+  urban: {
+    north: ['................#,,,,,,,,,,,,#....................', '.ZZZZZZZ........#,,x,,,,,,,,,#.....KKKK...........', '.ZZZZZZZ........d,,x,,,X,,,,,d.....KKKK.....xx....',
+      '...........xx...#,,,,,,,,,,,,#..............xx....', '................#####dd##ww###....................', '....b................................x......b.....', '..............x..........X........................'],
+    west: ['#.......', '#.......', '#..K....', '#..K....', '#..K....', '#..K....', '#.......', '#......x', '#.xx....', '####d##.', '#,,,,,#.', '#,,,x,d.', '#,,,,,#.', '#,,,,,w.', '####d##.', '#.......', '#....b..', '#.......'],
+    east: ['.......#', '..x....#', '..x....#', '.......#', '....b..#', '.......#', '..KKKK.#', '.......#', '.......#', 'x......#', '.....X.#', '.......#', '.......#', '...xx..#', '.......#', '..X....#', '.......#', '.......#'],
+    gateN: '#####...########..###########dd#####', gateW: '####..########d###', gateE: '###d#######...####',
+  },
+  jungle: {
+    north: ['....T.....v....T.......T......v.....T.......T.....', '.ZZZZZZZ..T........xx......T...........v.......T..', '.ZZZZZZZ......v.........T.......KKK..........v....',
+      '...........T....v...............KKK....T..........', '..v..T.........T......v...T..............xx..T....', '........xx.........T...........T....v.........v...', '...T.........v..........X...........T.............'],
+    west: ['#..T....', '#......v', '#.xx....', '#.....T.', '#..v....', '#.......', '#....T..', '#.T.....', '#....v..', '#..XX...', '#.......', '#.....T.', '#.v.....', '#...xx..', '#T......', '#.......', '#..v..T.', '#.......'],
+    east: ['....T..#', '.v.....#', '....xx.#', '.T.....#', '......v#', '..T....#', '.......#', '.v..T..#', '...XX..#', '.......#', '.T.....#', '....v..#', '..b....#', '.....T.#', '.v.....#', '...xx..#', '.T....v#', '.......#'],
+    gateN: '##....###....####....v...##..T..####', gateW: '#...##..T...##d###', gateE: '#..#######..v##...',
+  },
+  ruins: {
+    north: ['..............o......o......o......o..............', '.ZZZZZZZ.............................#####d###....', '.ZZZZZZZ.........xx..................#,,,,,,,#....',
+      '..............o......o......o......o.d,,,x,,,d....', '.....x...............................#,,,,,,,#....', '............KKKK.....................##w###d##....', '.......b.........X........x.......................'],
+    west: ['#.......', '#..o....', '#.......', '#.......', '#..o....', '#.......', '#....x..', '#..o....', '#.......', '#.XX....', '#.......', '#..o....', '#......b', '#.......', '#..o....', '#.......', '#....xx.', '#..o....'],
+    east: ['.......#', '....o..#', '.x.....#', '.......#', '....o..#', '.......#', '..KKKK.#', '.......#', '.......#', '....o..#', '.......#', '..X....#', '.......#', '....o..#', '.b.....#', '.......#', '....o..#', '.......#'],
+    gateN: '####....######...####...#######..###', gateW: '#..###.###..##..##', gateE: '##..####d###..##..',
+  },
+};
+function makeLayout(def) {
+  const ring = RINGS[def.ring];
+  if (!ring) return def.top.slice();
+  const half = ['#'.repeat(52), ...ring.north.map((r) => `#${r}#`)];
+  def.top.forEach((row, y) => {
+    const core = row.replace(/[AZ]/g, '.').split('');
+    if (y === 0) for (let x = 0; x < 36; x++) core[x] = ring.gateN[x];
+    if (y > 0) { core[0] = ring.gateW[y]; core[35] = ring.gateE[y]; }
+    half.push(ring.west[y] + core.join('') + ring.east[y]);
+  });
+  return [...half, ...half.slice().reverse().map(mirrorRow)];
+}
 
 export const MAPS = {
-  ferrugem: { id: 'ferrugem', name: 'Distrito Ferrugem', tag: 'Dia', theme: 'city', top: TOP_URBAN, desc: 'Complexo industrial ao sol: depósitos, escritórios e um pátio de contêineres.' },
-  noite: { id: 'noite', name: 'Ferrugem à Noite', tag: 'Noturno', theme: 'night', top: TOP_URBAN, desc: 'O mesmo distrito sob a lua. Quase nada se vê sem os óculos de visão noturna (tecla X).' },
-  selva: { id: 'selva', name: 'Selva Esmeralda', tag: 'Selva', theme: 'jungle', top: TOP_JUNGLE, desc: 'Clareiras entre árvores altas, moitas que escondem, rochas e cabanas de bambu.' },
+  ferrugem: { id: 'ferrugem', name: 'Distrito Ferrugem', tag: 'Dia', theme: 'city', top: TOP_URBAN, ring: 'urban', desc: 'Complexo industrial ao sol: depósitos, escritórios e um pátio de contêineres.' },
+  noite: { id: 'noite', name: 'Ferrugem à Noite', tag: 'Noturno', theme: 'night', top: TOP_URBAN, ring: 'urban', desc: 'O mesmo distrito sob a lua. Quase nada se vê sem os óculos de visão noturna (tecla X).' },
+  selva: { id: 'selva', name: 'Selva Esmeralda', tag: 'Selva', theme: 'jungle', top: TOP_JUNGLE, ring: 'jungle', desc: 'Clareiras entre árvores altas, moitas que escondem, rochas e cabanas de bambu.' },
   estande: { id: 'estande', name: 'Centro de Treinamento', tag: 'Treino', theme: 'range', top: TOP_RANGE, training: true, desc: 'Estande de tiro de longa distância e dojô de cortes em bambu.' },
-  ruinas: { id: 'ruinas', name: 'Ruínas de Aruanã', tag: 'Construção antiga', theme: 'ruins', top: TOP_RUINS, desc: 'Templo de pedra ao entardecer: colunatas, câmaras e muros em ruínas.' },
+  ruinas: { id: 'ruinas', name: 'Ruínas de Aruanã', tag: 'Construção antiga', theme: 'ruins', top: TOP_RUINS, ring: 'ruins', desc: 'Templo de pedra ao entardecer: colunatas, câmaras e muros em ruínas.' },
 };
 export const MAP_IDS = ['ferrugem', 'noite', 'selva', 'ruinas'];
 
 // layout do mapa carregado no momento (consultado por charAt)
-export let LAYOUT = makeLayout(TOP_URBAN);
-export const layoutOf = (id) => makeLayout((MAPS[id] || MAPS.ferrugem).top);
+export let LAYOUT = makeLayout(MAPS.ferrugem);
+export const layoutOf = (id) => makeLayout(MAPS[id] || MAPS.ferrugem);
 
+const x0of = (c) => c * CELL - HALF;
 const WALKABLE = new Set(['.', ',', 'd', 'A', 'Z', 'v']);
 
 export const cellToWorld = (c) => c * CELL - HALF + CELL / 2;
@@ -310,22 +353,22 @@ export function wallSpots(avoid = []) {
 
 // ---------- temas ----------
 const std = (o) => new THREE.MeshStandardMaterial(o);
-const metalSet = (colors) => colors.map((c, i) => std({ map: TX.containerMetal(c, 21 + i), roughness: 0.6, metalness: 0.35 }));
+const metalSet = (colors) => colors.map((c) => std({ color: new THREE.Color(c), roughness: 0.6, metalness: 0.2 }));
 
 const THEMES = {
   city: () => ({
-    wallOuter: std({ map: TX.concreteWall('#b8a991', 11), roughness: 0.92 }),
-    wallInner: std({ map: TX.brickWall(12), roughness: 0.95 }),
-    ground: std({ map: TX.groundSand(13), roughness: 1 }),
-    floor: std({ map: TX.floorTiles(14), roughness: 0.75 }),
-    roof: std({ map: TX.roofTex(17), roughness: 0.9 }),
-    crate: std({ map: TX.crateWood(15), roughness: 0.85 }),
-    crate2: std({ map: TX.crateWood(16, [120, 120, 90]), roughness: 0.85 }),
+    wallOuter: std({ color: 0xa59c8c, roughness: 0.92 }),
+    wallInner: std({ color: 0x8a4e38, roughness: 0.95 }),
+    ground: std({ color: 0x857d6e, roughness: 1 }),
+    floor: std({ color: 0x8c8a82, roughness: 0.75 }),
+    roof: std({ color: 0x7d827f, roughness: 0.9 }),
+    crate: std({ color: 0x8a6c48, roughness: 0.85 }),
+    crate2: std({ color: 0x8a6c48, roughness: 0.85 }),
     blocks: metalSet(['#8a3a2e', '#2f6e6a', '#5e6b34', '#2e4a7a']),
     blockMat: 'metal', crateMat: 'wood',
     barrels: [0x48663f, 0x9a3a2c],
-    sky: 0x5d8fc9, fog: [0xcdbca2, 70, 240], sunDir: [0.55, 0.78, 0.32], sun: [0xffe7c4, 3.1], sunGlow: [1, 0.85, 0.6],
-    hemi: [0xcfdcf0, 0x6b5a45, 1.15], lamp: [0xffd9a0, 22, 6], lampGlow: 0xffe2a8,
+    sky: 0x5d8fc9, fog: [0xcfc8ba, 80, 290], sunDir: [0.55, 0.78, 0.32], sun: [0xffe7c4, 3.1], sunGlow: [1, 0.85, 0.6],
+    hemi: [0xdfe8f6, 0x9a8468, 2.3], lamp: [0xffd9a0, 22, 6], lampGlow: 0xffe2a8,
     decor: 'city', stripes: true, exposure: 1, vmLight: 1, botView: 1, night: false,
     radar: { floor: '#24231f', inner: '#34332f' },
   }),
@@ -335,40 +378,40 @@ const THEMES = {
   }),
   night: () => ({
     ...THEMES.city(),
-    sky: 0x04060c, fog: [0x080b13, 22, 150], sunDir: [-0.45, 0.72, -0.5], sun: [0x8fa8d8, 0.55], sunGlow: [0.45, 0.55, 0.8],
-    hemi: [0x24304a, 0x0a0b0e, 0.2], lamp: [0xffc27a, 34, 4], lampGlow: 0xffd08a,
+    sky: 0x04060c, fog: [0x0a0e18, 30, 190], sunDir: [-0.45, 0.72, -0.5], sun: [0x9db4e0, 1.0], sunGlow: [0.45, 0.55, 0.8],
+    hemi: [0x3a4c74, 0x1c1e26, 0.85], lamp: [0xffc27a, 34, 4], lampGlow: 0xffd08a,
     decor: 'night', exposure: 1, vmLight: 0.32, botView: 0.55, night: true,
     radar: { floor: '#15161a', inner: '#22232a' },
   }),
   jungle: () => ({
-    wallOuter: std({ map: TX.stoneBlocks('#70766a', 31, 0.9), roughness: 0.95 }),
-    wallInner: std({ map: TX.bambooWall(37), roughness: 0.85 }),
-    ground: std({ map: TX.jungleGround(35), roughness: 1 }),
-    floor: std({ map: TX.plankFloor(41), roughness: 0.8 }),
-    roof: std({ map: TX.thatch(39), roughness: 1 }),
-    crate: std({ map: TX.rockFace('#7d7a70', 33, 0.7), roughness: 0.95 }),
-    crate2: std({ map: TX.rockFace('#6a6e62', 34, 1), roughness: 0.95 }),
-    blocks: [std({ map: TX.stoneBlocks('#7a7c70', 51, 0.8), roughness: 0.95 }), std({ map: TX.stoneBlocks('#66705e', 52, 1), roughness: 0.95 })],
+    wallOuter: std({ color: 0x7a7a6a, roughness: 0.95 }),
+    wallInner: std({ color: 0x9a8450, roughness: 0.85 }),
+    ground: std({ color: 0x46482a, roughness: 1 }),
+    floor: std({ color: 0x75593a, roughness: 0.8 }),
+    roof: std({ color: 0x8c7548, roughness: 1 }),
+    crate: std({ color: 0x8a867a, roughness: 0.95 }),
+    crate2: std({ color: 0x8a867a, roughness: 0.95 }),
+    blocks: [std({ color: 0x7a7a6a, roughness: 0.95 }), std({ color: 0x7a7a6a, roughness: 0.95 })],
     blockMat: 'concrete', crateMat: 'concrete',
     barrels: [0x6a5230, 0x4a5a34],
-    sky: 0x6fa6c8, fog: [0x9db79a, 26, 130], sunDir: [0.35, 0.86, 0.38], sun: [0xfff1c9, 2.7], sunGlow: [1, 0.9, 0.7],
-    hemi: [0xcfe6c8, 0x35452a, 1.05], lamp: [0xffb060, 16, 4], lampGlow: 0xffb866,
+    sky: 0x6fa6c8, fog: [0xa9bda4, 34, 170], sunDir: [0.35, 0.86, 0.38], sun: [0xfff1c9, 2.7], sunGlow: [1, 0.9, 0.7],
+    hemi: [0xe0f0d8, 0x5e6e48, 2.3], lamp: [0xffb060, 16, 4], lampGlow: 0xffb866,
     decor: 'jungle', stripes: false, exposure: 1, vmLight: 0.9, botView: 0.85, night: false,
     radar: { floor: '#1d2a18', inner: '#3a3222' },
   }),
   ruins: () => ({
-    wallOuter: std({ map: TX.stoneBlocks('#c2a878', 61, 0), roughness: 0.95 }),
-    wallInner: std({ map: TX.stoneBlocks('#a98f62', 62, 0), roughness: 0.95 }),
-    ground: std({ map: TX.groundSand(13), color: 0xf2dcae, roughness: 1 }),
-    floor: std({ map: TX.flagstones(43), roughness: 0.85 }),
-    roof: std({ map: TX.flagstones(44), color: 0xcdb48a, roughness: 0.95 }),
-    crate: std({ map: TX.rockFace('#c8ae80', 63, 0), roughness: 0.95 }),
-    crate2: std({ map: TX.rockFace('#b09468', 64, 0), roughness: 0.95 }),
-    blocks: [std({ map: TX.stoneBlocks('#b89c6c', 65, 0), roughness: 0.95 }), std({ map: TX.stoneBlocks('#cdb284', 66, 0), roughness: 0.95 })],
+    wallOuter: std({ color: 0x7a7a6a, roughness: 0.95 }),
+    wallInner: std({ color: 0x7a7a6a, roughness: 0.95 }),
+    ground: std({ color: 0x857d6e, roughness: 1 }),
+    floor: std({ color: 0xa38b62, roughness: 0.85 }),
+    roof: std({ color: 0xa38b62, roughness: 0.95 }),
+    crate: std({ color: 0x8a867a, roughness: 0.95 }),
+    crate2: std({ color: 0x8a867a, roughness: 0.95 }),
+    blocks: [std({ color: 0x7a7a6a, roughness: 0.95 }), std({ color: 0x7a7a6a, roughness: 0.95 })],
     blockMat: 'concrete', crateMat: 'concrete',
     barrels: [0xa8643a, 0x8a4e2c],
-    sky: 0x3f5f9a, fog: [0xe4b88a, 60, 220], sunDir: [0.78, 0.4, 0.36], sun: [0xffc48a, 3.0], sunGlow: [1, 0.7, 0.4],
-    hemi: [0xe8d0b0, 0x7a5a3a, 0.95], lamp: [0xff9a40, 18, 4], lampGlow: 0xff8a30,
+    sky: 0x3f5f9a, fog: [0xe4b88a, 75, 280], sunDir: [0.78, 0.4, 0.36], sun: [0xffc48a, 3.0], sunGlow: [1, 0.7, 0.4],
+    hemi: [0xf4e0c4, 0xa8845c, 2.0], lamp: [0xff9a40, 18, 4], lampGlow: 0xff8a30,
     decor: 'ruins', stripes: false, exposure: 1, vmLight: 1, botView: 1, night: false,
     radar: { floor: '#2a2418', inner: '#3c3424' },
   }),
@@ -441,9 +484,12 @@ function buildRangeLane(root, addCollider, T, std) {
   }
 }
 
-export function buildMap(scene, renderer, mapId = 'ferrugem') {
+export function buildMap(scene, renderer, mapId = 'ferrugem', low = false) {
   const def = MAPS[mapId] || MAPS.ferrugem;
-  LAYOUT = makeLayout(def.top);
+  LAYOUT = makeLayout(def);
+  N = LAYOUT.length;
+  HALF = (N * CELL) / 2;
+  PAD = (N - 36) / 2;
   TX.setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const T = THEMES[def.theme]();
   const rng = mulberry32(77);
@@ -451,6 +497,9 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
   const addCollider = (x0, y0, z0, x1, y1, z1, mat) => boxes.push({ min: [x0, y0, z0], max: [x1, y1, z1], mat });
   const root = new THREE.Group();
   root.name = `map-${def.id}`;
+  const prov = new THREE.Group(); // volumes lisos, mostrados só enquanto o cenário do Blender carrega
+  root.add(prov);
+  const spec = { crates: [], stacks: [], blocks: [], barrels: null, trees: null, bushes: null, columns: null, tufts: [] };
 
   const metal = std({ map: TX.metalPlate(18), roughness: 0.55, metalness: 0.6 });
   const lampMat = std({ color: 0xfff3d6, emissive: T.lampGlow, emissiveIntensity: 2.2 });
@@ -489,6 +538,7 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
   greedyRects((x, y) => charAt(x, y) === 'K').forEach((r, i) => {
     const x0 = X0(r.x) + 0.1, z0 = Z0(r.y) + 0.1, x1 = X0(r.x + r.w) - 0.1, z1 = Z0(r.y + r.h) - 0.1;
     const k = i % blockGeo.length;
+    spec.blocks.push({ x0, z0, x1, z1, w: r.w, h: r.h, i });
     blockGeo[k].box(x0, 0, z0, x1, 2.6, z1, { su: 1 / 3, sv: 1 / 2.6, st: 1 / 3, skip: { ny: true } });
     addCollider(x0, 0, z0, x1, 2.6, z1, T.blockMat);
   });
@@ -512,9 +562,11 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
       const x0 = X0(x), z0 = Z0(y);
       if (ch === 'x') {
         const g = (x + y) % 3 === 0 ? geo.crate2 : geo.crate;
+        spec.crates.push({ x: x0 + 1, z: z0 + 1, k: (x + y) % 3 === 0 ? 1 : 0, r: (x * 7 + y * 3) % 4 });
         g.box(x0 + 0.1, 0, z0 + 0.1, x0 + 1.9, 1.0, z0 + 1.9, { uv: 'face', skip: { ny: true } });
         addCollider(x0 + 0.1, 0, z0 + 0.1, x0 + 1.9, 1.0, z0 + 1.9, T.crateMat);
       } else if (ch === 'X') {
+        spec.stacks.push({ x: x0 + 1, z: z0 + 1, r: (x * 5 + y * 3) % 4 });
         geo.crate.box(x0 + 0.1, 0, z0 + 0.1, x0 + 1.9, 1.15, z0 + 1.9, { uv: 'face', skip: { ny: true } });
         geo.crate2.box(x0 + 0.25, 1.15, z0 + 0.25, x0 + 1.75, 2.3, z0 + 1.75, { uv: 'face' });
         addCollider(x0 + 0.1, 0, z0 + 0.1, x0 + 1.9, 1.15, z0 + 1.9, T.crateMat);
@@ -524,13 +576,14 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
         addCollider(x0 + 0.2, 0, z0 + 0.2, x0 + 1.8, 1.2, z0 + 1.8, T.blockMat === 'metal' ? 'metal' : 'wood');
       } else if (ch === 'T') {
         const cx = x0 + 1 + (rng() - 0.5) * 0.5, cz = z0 + 1 + (rng() - 0.5) * 0.5;
-        trees.push({ x: cx, z: cz, h: 6.5 + rng() * 2.5, s: 0.85 + rng() * 0.4 });
+        trees.push({ x: cx, z: cz, h: 6.5 + rng() * 2.5, s: 0.85 + rng() * 0.4, r: rng() * 6.28 });
         addCollider(cx - 0.45, 0, cz - 0.45, cx + 0.45, 7, cz + 0.45, 'wood');
       } else if (ch === 'v') {
         bushes.push({ x: x0 + 1, z: z0 + 1 });
       } else if (ch === 'o') {
-        const h = [4.6, 4.6, 4.6, 3.1, 2.1, 1.5][Math.floor(rng() * 6)];
-        columns.push({ x: x0 + 1, z: z0 + 1, h });
+        const k = [0, 0, 0, 1, 2, 3][Math.floor(rng() * 6)];
+        const h = [4.6, 3.1, 2.1, 1.5][k];
+        columns.push({ x: x0 + 1, z: z0 + 1, h, k });
         addCollider(x0 + 0.5, 0, z0 + 0.5, x0 + 1.5, h, z0 + 1.5, 'concrete');
       }
     }
@@ -543,7 +596,7 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
-    root.add(mesh);
+    prov.add(mesh);
     return mesh;
   };
   addMesh(geo.outer, T.wallOuter);
@@ -569,7 +622,7 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
     });
     inst.castShadow = shadow;
     inst.receiveShadow = true;
-    root.add(inst);
+    prov.add(inst);
     return inst;
   };
 
@@ -585,14 +638,7 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
   const leafGeo = new THREE.IcosahedronGeometry(1, 1);
   const leafMat = std({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const greens = [0x2f6b2a, 0x3d7f33, 0x275a26, 0x4a8a3a];
-  const outerTrees = [];
-  if (T.decor === 'jungle') {
-    for (let i = 0; i < 90; i++) {
-      const a = rng() * Math.PI * 2, d = 40 + rng() * 45;
-      outerTrees.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: 8 + rng() * 7, s: 1.1 + rng() * 0.8 });
-    }
-  }
-  const allTrees = [...trees, ...outerTrees];
+  const allTrees = trees;
   instanced(trunkGeo, trunkMat, allTrees, (t) => ({ x: t.x, z: t.z, sy: t.h, sx: t.s, sz: t.s, ry: rng() * 6 }));
   const canopy = [];
   for (const t of allTrees) for (let k = 0; k < 3; k++) canopy.push({ x: t.x + (rng() - 0.5) * 2.4 * t.s, z: t.z + (rng() - 0.5) * 2.4 * t.s, y: t.h - 0.6 + rng() * 1.6, s: (2.3 + rng() * 1.3) * t.s });
@@ -601,24 +647,18 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
   for (const b of bushes) for (let k = 0; k < 3; k++) bushList.push({ x: b.x + (rng() - 0.5) * 1.1, z: b.z + (rng() - 0.5) * 1.1, s: 0.55 + rng() * 0.45 });
   instanced(leafGeo, leafMat, bushList, (b, i) => ({ x: b.x, y: b.s * 0.55, z: b.z, sx: b.s, sy: b.s * 0.8, sz: b.s, ry: rng() * 6, color: greens[(i + 1) % greens.length] }), false);
 
-  // colunas (ruínas): fuste, base e capitel quando inteiras
   if (columns.length) {
-    const colMat = std({ map: TX.rockFace('#cdb68c', 71, 0), roughness: 0.95 });
-    const shaft = new THREE.CylinderGeometry(0.4, 0.46, 1, 14);
+    const shaft = new THREE.CylinderGeometry(0.4, 0.46, 1, 10);
     shaft.translate(0, 0.5, 0);
-    instanced(shaft, colMat, columns, (c) => ({ x: c.x, z: c.z, sy: c.h, ry: rng() * 6 }));
-    const slab = new THREE.BoxGeometry(1.15, 0.28, 1.15);
-    slab.translate(0, 0.14, 0);
-    instanced(slab, colMat, columns, (c) => ({ x: c.x, z: c.z }));
-    instanced(slab, colMat, columns.filter((c) => c.h > 4), (c) => ({ x: c.x, y: c.h - 0.28, z: c.z }));
+    instanced(shaft, T.crate, columns, (c) => ({ x: c.x, z: c.z, sy: c.h }));
   }
 
   // chão externo
-  T.ground.map.repeat.set(60, 60);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(480, 480), T.ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), T.ground);
   ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.03;
   ground.receiveShadow = true;
-  root.add(ground);
+  prov.add(ground);
 
   // marcações das bases no chão
   const decalMat = (tex) => std({ map: tex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -686,10 +726,11 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
     }
     const pipeGeo = new THREE.CylinderGeometry(0.12, 0.12, 1, 10);
     pipeGeo.rotateZ(Math.PI / 2);
-    for (const [z, off] of [[-HALF + 2 + 0.25, 1], [HALF - 2 - 0.25, -1]]) {
+    for (const [z, off] of [[-34 + 0.25, 1], [34 - 0.25, -1]]) {
       const p = new THREE.Mesh(pipeGeo, metal);
-      p.scale.set(HALF * 2 - 4, 1, 1);
-      p.position.set(0, 4.3, z);
+      p.scale.set(24, 1, 1);
+      p.position.x = z < 0 ? 21 : -21;
+      p.position.set(z < 0 ? 21 : -21, 4.3, z);
       p.castShadow = true;
       root.add(p);
       const p2 = p.clone();
@@ -698,33 +739,11 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
       p2.scale.y = 0.7; p2.scale.z = 0.7;
       root.add(p2);
     }
-    // silhueta urbana (à noite, parte dos prédios tem janelas acesas)
     const night = T.decor === 'night';
-    const sg = new THREE.BoxGeometry(1, 1, 1);
-    sg.translate(0, 0.5, 0);
-    const dark = std({ color: night ? 0x14161c : 0x6f6a66, roughness: 1 });
-    const lit = night ? std({ color: 0x191b22, roughness: 1, emissive: 0xffc27a, emissiveIntensity: 0.22 }) : dark;
-    for (let i = 0; i < 70; i++) {
-      const a = rng() * Math.PI * 2;
-      const d = 52 + rng() * 90;
-      const b = new THREE.Mesh(sg, night && rng() < 0.35 ? lit : dark);
-      b.scale.set(6 + rng() * 14, 6 + rng() * 26, 6 + rng() * 14);
-      b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
-      b.rotation.y = rng() * Math.PI;
-      root.add(b);
-    }
-    const tower = new THREE.Group();
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 14, 0.4), metal);
-    for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { const l = leg.clone(); l.position.set(dx, 7, dz); tower.add(l); }
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 5, 20), T.blocks[1]);
-    tank.position.y = 16.5;
-    tower.add(tank);
-    tower.position.set(-58, 0, 30);
-    root.add(tower);
     if (night) {
       // postes de luz nas bases e nos pátios
       const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 4.4, 8);
-      for (const [px, pz] of [[-27, -27], [27, 27], [-3, -13], [3, 13]]) {
+      for (const [px, pz] of [[-43, -45], [43, 45], [-3, -13], [3, 13]]) {
         const pole = new THREE.Mesh(poleGeo, metal);
         pole.position.set(px, 2.2, pz);
         root.add(pole);
@@ -737,28 +756,6 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
         interiorLights.push(pl);
       }
     }
-  } else if (T.decor === 'ruins') {
-    // pirâmides e mesas de arenito no horizonte
-    const pyr = new THREE.ConeGeometry(1, 1, 4);
-    pyr.translate(0, 0.5, 0);
-    pyr.rotateY(Math.PI / 4);
-    const far = std({ color: 0xc9a878, roughness: 1, flatShading: true });
-    for (const [x, z, s, h] of [[-110, -70, 60, 62], [95, -120, 46, 48], [140, 40, 70, 74], [-60, 130, 40, 40], [30, 150, 30, 30]]) {
-      const m = new THREE.Mesh(pyr, far);
-      m.scale.set(s, h, s);
-      m.position.set(x, 0, z);
-      root.add(m);
-    }
-    const mesa = new THREE.BoxGeometry(1, 1, 1);
-    mesa.translate(0, 0.5, 0);
-    for (let i = 0; i < 26; i++) {
-      const a = rng() * Math.PI * 2, d = 55 + rng() * 60;
-      const m = new THREE.Mesh(mesa, far);
-      m.scale.set(8 + rng() * 18, 3 + rng() * 9, 8 + rng() * 18);
-      m.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
-      m.rotation.y = rng() * 3;
-      root.add(m);
-    }
   }
 
   if (def.training) buildRangeLane(root, addCollider, T, std);
@@ -770,15 +767,28 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
   root.add(hemi);
   const sun = new THREE.DirectionalLight(T.sun[0], T.sun[1]);
   const sunDir = new THREE.Vector3(...T.sunDir).normalize();
-  sun.position.copy(sunDir).multiplyScalar(80);
+  sun.position.copy(sunDir).multiplyScalar(90);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
   const sc = sun.shadow.camera;
-  sc.left = -44; sc.right = 44; sc.top = 44; sc.bottom = -44; sc.near = 10; sc.far = 180;
+  sc.left = -44; sc.right = 44; sc.top = 44; sc.bottom = -44; sc.near = 5; sc.far = 190;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   root.add(sun);
   root.add(sun.target);
+  // a área com sombra acompanha a câmera (mais nitidez com menos custo); no menu ela cobre o mapa todo
+  const sR = new THREE.Vector3(), sU = new THREE.Vector3(), sP = new THREE.Vector3();
+  sR.crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize();
+  sU.crossVectors(sunDir, sR).normalize();
+  const followSun = (cam, wide) => {
+    const ext = wide ? HALF * 1.35 : 34;
+    if (sc.right !== ext) { sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix(); }
+    const tex = (ext * 2) / (sun.shadow.mapSize.x || 1024);
+    if (wide) sP.set(0, 0, 0); else sP.set(cam.position.x, 0, cam.position.z);
+    const a = Math.round(sP.dot(sR) / tex) * tex, b = Math.round(sP.dot(sU) / tex) * tex, c = sP.dot(sunDir);
+    sun.target.position.set(0, 0, 0).addScaledVector(sR, a).addScaledVector(sU, b).addScaledVector(sunDir, c);
+    sun.position.copy(sun.target.position).addScaledVector(sunDir, 90);
+  };
 
   const fogColor = new THREE.Color(T.fog[0]);
   scene.fog = new THREE.Fog(fogColor, T.fog[1], T.fog[2]);
@@ -866,6 +876,7 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
 
   // libera geometria, materiais e texturas ao trocar de mapa
   const dispose = () => {
+    out.dead = true;
     scene.remove(root);
     const seen = new Set();
     root.traverse((o) => {
@@ -874,7 +885,7 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
       for (const m of ms) {
         if (seen.has(m)) continue;
         seen.add(m);
-        if (m.map) m.map.dispose();
+        for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]) m[k].dispose();
         m.dispose();
       }
       if (o.isLight && o.shadow && o.shadow.map) o.shadow.map.dispose();
@@ -883,8 +894,18 @@ export function buildMap(scene, renderer, mapId = 'ferrugem') {
 
   const out = {
     id: def.id, name: def.name, def, root, boxes, walk, teamSpawns, ffaSpawns, sun, hemi, interiorLights, radarImg, radarPPM: PPM, skyDome,
-    night: T.night, exposure: T.exposure, vmLight: T.vmLight, botView: T.botView, baseHemi: T.hemi[2], dispose,
+    night: T.night, exposure: T.exposure, vmLight: T.vmLight, botView: T.botView, baseHemi: T.hemi[2], half: HALF, low: !!low, followSun, dispose, dead: false, scenery: false,
   };
+  // cenário modelado no Blender (js/cenario.js): substitui os volumes provisórios quando termina de carregar
+  Object.assign(spec, { barrels: barrelSpots, trees, bushes, columns });
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (charAt(x, y) === '.') spec.tufts.push([x0of(x), x0of(y), charAt(x - 1, y) === '#' || charAt(x + 1, y) === '#' || charAt(x, y - 1) === '#' || charAt(x, y + 1) === '#']);
+  out.ready = loadScenery(def.theme, spec, HALF, low).then((g) => {
+    if (out.dead) return;
+    root.remove(prov);
+    prov.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    root.add(g);
+    out.scenery = true;
+  }).catch((e) => { console.warn('Cenário: usando volumes simples.', e.message); });
   return out;
 
 }

@@ -710,3 +710,30 @@ body.touch #pk-prompt { bottom: auto; top: 24%; font-size: 12px; }
 body.bcam #bullet-cam { opacity: 1; }
 body.bcam #bullet-cam .bar { transform: none; }
 body.bcam #hud, body.bcam #story-hud, body.bcam #train-hud { opacity: 0; }
+
+/* ---------- painel em telas de toque: sem sobreposição e proporcional ao tamanho do aparelho ---------- */
+body.touch .t-ctl span { letter-spacing: 0; }
+body.touch #round-label { white-space: nowrap; }
+body.touch #health-box #protect { position: absolute; left: 0; bottom: 100%; margin: 0 0 4px; }
+@media (orientation: portrait) { body.touch #health-box #protect { position: static; margin: 4px 0 0; } }
+@media (min-width: 700px) and (min-height: 700px) {
+  body.touch #radar { width: 150px; height: 150px; }
+  body.touch #topbar { transform: translateX(-50%) scale(0.85); }
+  body.touch #health-box { width: 150px; left: calc(50% - 235px); }
+  body.touch.t-lefty #health-box { left: calc(50% + 90px); }
+  body.touch #hp-value { font-size: 27px; min-width: 50px; }
+  body.touch #protect { font-size: 11px; }
+  body.touch #weapon-name { font-size: 16px; }
+  body.touch #ammo-mag { font-size: 40px; }
+  body.touch #ammo-res { font-size: 20px; }
+  body.touch #center-title { font-size: 38px; }
+  body.touch #center-sub { font-size: 16px; }
+  body.touch:not(.story) #wind-hud { right: auto; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(168px + env(safe-area-inset-top, 0px)); transform: none; }
+  body.touch #killfeed { top: 104px; transform: none; }
+}
+@media (min-width: 700px) and (min-height: 700px) and (orientation: portrait) {
+  body.touch #topbar { transform: translateX(-50%) scale(0.75); }
+  body.touch #health-box, body.touch.t-lefty #health-box { left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(166px + env(safe-area-inset-top, 0px)); }
+  body.touch:not(.story) #wind-hud { top: calc(236px + env(safe-area-inset-top, 0px)); }
+  body.touch #killfeed { right: 104px; top: 70px; }
+}

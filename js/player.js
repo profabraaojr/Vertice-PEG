@@ -197,7 +197,9 @@ export class Player extends Combatant {
           }
         } else if (w.cooldown <= 0 && (def.auto || w.triggerReleased) && w.spunUp) {
           w.triggerReleased = false;
-          game.playerFire(this);
+          // armas muito rápidas podem ter mais de um tiro no mesmo quadro em aparelhos lentos
+          let n = 0;
+          do game.playerFire(this); while (def.auto && ++n < 3 && w.cooldown <= 0 && w.mag > 0 && w.spunUp && !game.bulletCam.active);
         }
       }
     }

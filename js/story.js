@@ -8,9 +8,13 @@
 import * as THREE from 'three';
 import { Bot } from './bot.js';
 import { settings, saveSettings } from './settings.js';
-import { cellToWorld, charAt } from './map.js';
+import { cellToWorld as mapCell, charAt as mapChar, PAD } from './map.js';
+
+// as missões usam as coordenadas do miolo de 36 x 36 células, que não mudam com o tamanho do mapa
+const cellToWorld = (c) => mapCell(c + PAD);
+const charAt = (x, y) => mapChar(x + PAD, y + PAD);
 import { SKINS, EYES, HAIRS, HAIR_COLORS } from './profiles.js';
-import { pick, rand, shuffle, angleDiff } from './utils.js';
+import { pick, rand, shuffle, angleDiff, release } from './utils.js';
 
 export const AGENT = { name: 'Agente Falcão', callsign: 'Falcão' };
 export const ORG = 'Crakem';
@@ -238,7 +242,7 @@ export class StoryMission {
 
   dispose() {
     document.body.classList.remove('story');
-    for (const o of this.objects) o.removeFromParent();
+    for (const o of this.objects) release(o);
     this.objects = [];
     if (this.hud) this.hud.root.remove();
     this.hud = null;

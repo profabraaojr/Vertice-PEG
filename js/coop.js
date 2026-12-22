@@ -7,7 +7,7 @@ import { Player } from './player.js';
 import { TEAMS, WEAPONS, safePrimary, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS } from './config.js';
 import { HeavyPickups } from './ordnance.js';
 import { settings } from './settings.js';
-import { rayAABB } from './utils.js';
+import { rayAABB, release } from './utils.js';
 import { sanitizeLook, activeLook, playerName, nicknameProblem, cleanNickname } from './profiles.js';
 
 const SNAP_DT = 0.05; // 20 Hz
@@ -148,7 +148,10 @@ export function installCoop(Game) {
         // cadência: intervalo mínimo entre disparos da mesma arma (25% de tolerância para a rede)
         const ammo = (r.ammoNet || (r.ammoNet = {}))[def.id] || (r.ammoNet[def.id] = { mag: def.mag, last: -99 });
         const gap = this.time - ammo.last;
-        if (gap < (60 / def.rpm) * 0.75) return;
+        // saldo de tiros: tolera pacotes que chegam juntos, mas não uma cadência acima da arma
+        ammo.saldo = Math.min(3, (ammo.saldo ?? 3) + (gap * def.rpm * 1.2) / 60);
+        if (ammo.saldo < 1) return;
+        ammo.saldo--;
         // pente: vazio só volta a disparar depois do tempo de recarga (pausa longa também conta como recarga)
         if (gap >= def.reload * 0.8) ammo.mag = def.mag;
         if (ammo.mag <= 0) return;
@@ -210,7 +213,7 @@ export function installCoop(Game) {
   P.removePeer = function (peerId, name) {
     const r = this.combatants.find((c) => c.isRemote && c.peerId === peerId);
     if (!r) return;
-    this.scene.remove(r.model.root);
+    release(r.model.root);
     this.combatants = this.combatants.filter((c) => c !== r);
     this.announce(`${name || r.name} saiu da partida`, '', 2.5);
     this.checkRoundEnd();
@@ -509,6 +512,7 @@ export function installCoop(Game) {
       }
     }
     for (const c of this.combatants) if (c !== p) c.update(dt);
+    this.world.separate(this.combatants, dt, (c) => c !== p);
     this.ordnance.update(dt);
     if (this.pickups) this.pickups.update(dt);
     this.inputT -= dt;

@@ -84,3 +84,14 @@ export function shuffle(arr) {
   }
   return arr;
 }
+
+// Tira um objeto da cena e devolve a memória de vídeo dele (o que for compartilhado é reenviado sozinho no próximo uso).
+export function release(root) {
+  if (!root) return;
+  root.removeFromParent();
+  root.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.skeleton) o.skeleton.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && m.map && m.map.isCanvasTexture) m.map.dispose();
+  });
+}

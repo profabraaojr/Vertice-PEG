@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { StoryMission, missionById, AGENT } from './story.js';
 import { Training, EXTREME_SOCKS } from './training.js';
 import { ScopeView } from './scope.js';
-import { Wind, Windsock, WindIndicator, WINDSOCK_SPOTS, windDeflect } from './wind.js';
+import { Wind, Windsock, WindIndicator, WINDSOCK_SPOTS, windDeflect, dropDeflect } from './wind.js';
 import { Player } from './player.js';
 import { Bot } from './bot.js';
 import { TEAMS, FFA_COLORS, BOT_NAMES, WEAPONS, PRIMARY_IDS, SECONDARY_IDS, MELEE_IDS, safePrimary } from './config.js';
@@ -11,7 +11,7 @@ import { BulletCam } from './bulletcam.js';
 import { Ordnance, HeavyPickups } from './ordnance.js';
 import { settings } from './settings.js';
 import { cellToWorld } from './map.js';
-import { DEG, rand, pick, shuffle, clamp, lerp, damp, rayAABB } from './utils.js';
+import { DEG, rand, pick, shuffle, clamp, lerp, damp, rayAABB, release } from './utils.js';
 import { installCoop, EMPTY_INPUT } from './coop.js';
 import { defaultLook, playerName, activeProfile, activeLook } from './profiles.js';
 
@@ -103,7 +103,7 @@ export class Game {
     this.cleanup();
     this.config = {
       freezeTime: 5,
-      roundTime: 115,
+      roundTime: 150, // mapas de 104 m pedem mais tempo de deslocamento
       ...config,
     };
     const mode = this.config.mode;
@@ -232,8 +232,8 @@ export class Game {
     this.socks = [];
     if (this.story) { this.story.dispose(); this.story = null; }
     if (this.training) { this.training.dispose(); this.training = null; }
-    for (const c of this.combatants) if (!c.isPlayer && c.model) this.scene.remove(c.model.root);
-    for (const b of this.bots) this.scene.remove(b.model.root);
+    for (const c of this.combatants) if (!c.isPlayer && c.model) release(c.model.root);
+    for (const b of this.bots) if (b.model.root.parent) release(b.model.root);
     this.coop = false;
     this.bots = [];
     this.combatants = [];
@@ -453,8 +453,8 @@ export class Game {
   // Resolve um projétil (hitscan). Retorna o ponto final em _end.
   resolveShot(shooter, o, d, def) {
     const maxD = 250;
-    // vento: desvia a trajetória conforme a distância até o alvo provável (parede ou corpo)
-    if (!this.training && this.wind.speed > 0.05) {
+    // vento e queda: desviam a trajetória conforme a distância até o alvo provável (parede ou corpo)
+    if (!this.training) {
       const pre = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxD);
       let D = pre ? pre.t : maxD;
       for (const c of this.combatants) {
@@ -464,6 +464,7 @@ export class Game {
         if (proj > 0 && proj < D && _tmp.lengthSq() - proj * proj < 1.5) D = proj;
       }
       windDeflect(d, def, D, this.wind);
+      dropDeflect(d, def, D);
     }
     const hit = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxD);
     let best = hit ? hit.t : maxD;
@@ -848,6 +849,7 @@ export class Game {
       if (b.alive) b.updateWeapons(dt);
       b.update(dt, this);
     }
+    this.world.separate(this.combatants, dt, (c) => c.isRemote || !!c.ctrl || c.isHostage);
     if (this.story) this.story.update(dt);
     if (this.training) this.training.update(dt);
     this.ordnance.update(dt);

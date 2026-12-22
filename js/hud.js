@@ -377,7 +377,7 @@ export class HUD {
     ctx.translate(S / 2, S / 2);
     ctx.rotate(p.yaw);
     ctx.scale(k, k);
-    ctx.translate(-(p.pos.x + 36) * ppm, -(p.pos.z + 36) * ppm);
+    ctx.translate(-(p.pos.x + map.half) * ppm, -(p.pos.z + map.half) * ppm);
     ctx.globalAlpha = 0.9;
     ctx.drawImage(map.radarImg, 0, 0);
     ctx.globalAlpha = 1;
@@ -387,7 +387,7 @@ export class HUD {
       const friendly = !game.isEnemy(p, c);
       const visible = friendly || (c.spotted && c.spotted[p.team] > t) || (c.spottedUntil > t && c.pos.distanceTo(p.pos) < 30);
       if (!visible) continue;
-      const x = (c.pos.x + 36) * ppm, z = (c.pos.z + 36) * ppm;
+      const x = (c.pos.x + map.half) * ppm, z = (c.pos.z + map.half) * ppm;
       ctx.fillStyle = friendly ? (TEAMS[c.team]?.css || '#6dff9e') : '#ff4a3d';
       ctx.beginPath();
       ctx.arc(x, z, 2.6 / k, 0, Math.PI * 2);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Combatant, STAND_H, CROUCH_H } from './combatant.js';
 import { makeCharacter } from './models.js';
 import { DIFFICULTY } from './config.js';
+import { cellToWorld } from './map.js';
 import { angleDiff, clamp, rand, randInt, gauss, DEG, approach, lerp } from './utils.js';
 
 const _eye = new THREE.Vector3();
@@ -169,10 +170,10 @@ export class Bot extends Combatant {
     if (this.health < 35 && this.state !== 'retreat' && Math.random() < 0.4) {
       const a = attacker.pos;
       const cell = game.nav.randomCell(([cx, cy]) => {
-        const x = cx * 2 - 35, z = cy * 2 - 35;
+        const x = cellToWorld(cx), z = cellToWorld(cy);
         return Math.hypot(x - a.x, z - a.z) > 14 && Math.hypot(x - this.pos.x, z - this.pos.z) < 16;
       });
-      if (cell && this.setPath(game, cell[0] * 2 - 35, cell[1] * 2 - 35)) {
+      if (cell && this.setPath(game, cellToWorld(cell[0]), cellToWorld(cell[1]))) {
         this.state = 'retreat';
         this.retreatT = 2.5;
       }
@@ -275,7 +276,7 @@ export class Bot extends Combatant {
     const speed = (this.crouching ? 2.0 : 4.4) * this.weapon.def.speed * (this.weapon.def.melee && this.swordsman ? 1.25 : 1);
     const tx = ml > 0 ? (this.mv.x / Math.max(1, ml)) * speed : 0;
     const tz = ml > 0 ? (this.mv.z / Math.max(1, ml)) * speed : 0;
-    const k = Math.min(1, dt * 10);
+    const k = 1 - Math.exp(-(this.onGround ? 11 : 1.5) * dt); // no ar (empurrado por explosão) quase não há controle
     this.vel.x += (tx - this.vel.x) * k;
     this.vel.z += (tz - this.vel.z) * k;
     game.world.move(this, dt);
