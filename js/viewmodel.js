@@ -13,7 +13,7 @@ const HIP = {
   ar: [0.11, -0.17, -0.35], ar2: [0.11, -0.175, -0.35], sniper: [0.11, -0.18, -0.35], shotgun: [0.11, -0.17, -0.35],
   katana: [0.17, -0.17, -0.44], nodachi: [0.18, -0.19, -0.46], gauntlet: [0, 0, 0],
   m82: [0.115, -0.19, -0.36], svd: [0.11, -0.175, -0.35], spectre: [0.11, -0.18, -0.35], lr50: [0.115, -0.195, -0.37],
-  minigun: [0.12, -0.2, -0.36], launcher: [0.13, -0.16, -0.3],
+  bullpup: [0.11, -0.17, -0.36], knife: [0.17, -0.17, -0.44], minigun: [0.12, -0.2, -0.36], launcher: [0.13, -0.16, -0.3],
 };
 // inclinação lateral de repouso (fora da mira). A direção do cano não entra aqui: ela é
 // calculada para cada arma de modo que a linha do cano cruze o centro da mira (ver aimAt).
@@ -34,6 +34,8 @@ const RIG = {
   minigun: rig([0.17, -0.12, -0.24], -0.24, [0.12, -0.14, -0.3], -0.3, 0),
   launcher: rig([0.15, -0.16, -0.14], -0.42, [0.085, -0.17, -0.18], -0.46, -0.03),
   pistol: rig([0.08, -0.085, -0.3], -0.4, [0.045, -0.1, -0.33], -0.42, -0.04, 52, 68),
+  bullpup: rig([0.13, -0.15, -0.27], -0.4, [0.07, -0.16, -0.32], -0.44),
+  knife: rig([0.15, -0.13, -0.38], -0.4, [0.085, -0.14, -0.42], -0.42, 0, 52, 68),
   revolver: rig([0.08, -0.095, -0.31], -0.42, [0.045, -0.11, -0.34], -0.44, -0.04, 52, 68),
   gauntlet: rig([0, 0, 0], 0, [0, 0, 0], 0, 0), // cada mão tem pose própria (manoplas.js)
 };
@@ -213,6 +215,8 @@ const GRIPS = {
   },
 };
 GRIPS.katana = () => GRIPS.blade('katana');
+GRIPS.bullpup = () => GRIPS.smg();
+GRIPS.knife = () => GRIPS.blade('knife').slice(0, 1);
 GRIPS.nodachi = () => GRIPS.blade('nodachi');
 
 function buildHands(type, gun) {
@@ -331,7 +335,7 @@ export class ViewModel {
     if (!g) return;
     c.hip = g.l.hip.map((v, i) => lerp(v, g.p.hip[i], this.tall));
     c.ads = lerp(g.l.ads, g.p.ads, this.tall);
-    if (!c.fists) c.aim = aimAt(c.hip, c.gun.muzzle.position.y, c.gun.muzzle.position.z, CONVERGE);
+    if (!c.fists && c.type !== 'knife') c.aim = aimAt(c.hip, c.gun.muzzle.position.y, c.gun.muzzle.position.z, CONVERGE);
   }
 
   // Intensidade geral da luz sobre a arma (mapas escuros usam valores menores).
@@ -383,7 +387,8 @@ export class ViewModel {
     holder.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     const hip = HIP[t] || HIP.ar;
     const sc = holder.scale.y;
-    const aim = blade || t === 'gauntlet' ? [0, 0] : aimAt(hip, gun.muzzle.position.y * sc, gun.muzzle.position.z * sc, CONVERGE);
+    const knife = t === 'knife';
+    const aim = blade || knife || t === 'gauntlet' ? [0, 0] : aimAt(hip, gun.muzzle.position.y * sc, gun.muzzle.position.z * sc, CONVERGE);
     const entry = { type: t, rig, arms, holder, gun, hip, aim, roll: rig ? rig.roll : HIP_ROLL[t] || 0, ads: pistol ? -0.46 : t === 'smg' ? -0.5 : -0.6, fists, sleeves: arms || fists };
     this.models.set(def.id, entry);
     return entry;
@@ -526,6 +531,7 @@ export class ViewModel {
       if (pistolGrip(type)) { rz += 0.2 * k; py += 0.035 * k; px -= 0.02 * k; pz -= 0.05 * k; }
       if (type === 'launcher') { rz += 0.3 * k; const v = this.tall; ry += (0.8 - 0.2 * v) * k; rx -= 0.16 * k; px += (0.12 + 0.13 * v) * k; pz -= (0.2 + 0.3 * v) * k; py -= 0.02 * k; }
       if (type === 'minigun') { rz += 0.36 * k; ry -= 0.1 * k; rx -= 0.1 * k; px -= 0.09 * k; pz -= 0.24 * k; py -= 0.03 * k; }
+      if (type === 'bullpup') { rz -= 0.18 * k; ry += 0.3 * k; rx += 0.12 * k; py += 0.09 * k; pz -= 0.2 * k; px -= 0.05 * k; } // carregador atrás: a arma sobe e avança
       if (type === 'shotgun') { rx += 0.12 * k; }
       // ao puxar o ferrolho, a arma avança e gira para a mão aparecer
       const g = R.bolt * (1 - a);
@@ -589,8 +595,26 @@ export class ViewModel {
     const swe = sw * sw;
     py -= 0.25 * swe; rx -= 0.9 * swe;
 
+    // facas: guarda curta; corte lateral no golpe leve e estocada no pesado
+    if (type === 'knife') {
+      rx -= 0.62; ry += 0.3; rz += 0.34;
+      if (this.meleeT < 1) {
+        this.meleeT = Math.min(1, this.meleeT + dt / (this.meleeHeavy ? 0.5 : 0.28));
+        const p = this.meleeT, env = p < 0.15 ? p / 0.15 : p > 0.55 ? 1 - (p - 0.55) / 0.45 : 1;
+        if (this.meleeHeavy) {
+          const back = Math.sin(Math.min(1, p / 0.28) * Math.PI) * 0.09, th = Math.sin(clamp((p - 0.2) / 0.5, 0, 1) * Math.PI);
+          pz += back - 0.24 * th; px -= 0.07 * env; py += 0.01 * env; rx -= 0.34 * env; ry += 0.25 * env; rz += 0.12 * env;
+        } else {
+          let k = clamp((p - 0.06) / 0.38, 0, 1);
+          k = k * k * (3 - 2 * k);
+          const d = this.meleeDir;
+          px += (d > 0 ? 0.03 - 0.3 * k : -0.27 + 0.3 * k) * env; py += 0.05 * env; pz -= 0.13 * Math.sin(k * Math.PI);
+          ry += d * (-0.3 + 0.7 * k) * env; rz += d * (-0.6 + 1.3 * k) * env; rx -= 0.25 * env;
+        }
+      }
+    }
     // espadas: postura de guarda e animação de golpe
-    if (this.def.melee) {
+    else if (this.def.melee) {
       rx += 0.7; ry += 0.4; rz += 1.05;
       if (this.meleeT < 1) {
         this.meleeT = Math.min(1, this.meleeT + dt / this.meleeDur);

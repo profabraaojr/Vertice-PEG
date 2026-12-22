@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from './utils.js';
 import { buildRifle, RIFLE_TYPES } from './rifles.js';
+import { buildShape, SHAPES } from './arsenal.js';
 import { buildHeavy, HEAVY_TYPES } from './heavy.js';
 import { buildFists } from './manoplas.js';
 
@@ -91,6 +92,15 @@ const grainTex = () => canvasTex('grain', 128, 128, (ctx, w, h) => {
   }
 }, 40);
 
+// recartilhado: losangos em relevo para placas de punho
+const checkerTex = () => canvasTex('checker', 64, 64, (ctx, w, h) => {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#5a5a5a';
+  ctx.lineWidth = 5;
+  for (let i = -64; i <= 128; i += 16) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 64, 64); ctx.moveTo(i + 64, 0); ctx.lineTo(i, 64); ctx.stroke(); }
+}, 60);
+
 // aço escovado: riscos longos ao longo do comprimento
 const brushedTex = () => canvasTex('brushed', 256, 64, (ctx, w, h) => {
   const rng = mulberry32(73);
@@ -133,6 +143,7 @@ function mat(kind, color = 0xffffff, extra = {}) {
     case 'gunmetal': m = new THREE.MeshStandardMaterial({ color, metalness: 0.8, roughness: 0.5, roughnessMap: brushedTex() }); break;
     case 'polymer': m = new THREE.MeshStandardMaterial({ color, metalness: 0.04, roughness: 0.82, bumpMap: grainTex(), bumpScale: 0.6 }); break;
     case 'rubber': m = new THREE.MeshStandardMaterial({ color, metalness: 0, roughness: 0.96, bumpMap: grainTex(), bumpScale: 0.9 }); break;
+    case 'checker': m = new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.55, bumpMap: checkerTex(), bumpScale: 1.6, map: checkerTex() }); break;
     case 'wood': m = new THREE.MeshStandardMaterial({ color, map: woodTex(), metalness: 0, roughness: 0.52 }); break;
     case 'brass': m = new THREE.MeshStandardMaterial({ color, metalness: 0.95, roughness: 0.28 }); break;
     case 'glass': m = new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: 0.04 }); break;
@@ -293,13 +304,13 @@ export function triggerGuard(k, u0, u1, yTop, yBot, m, trigM) {
 }
 
 // mira holográfica aberta: base, moldura com janela, lente e ponto luminoso
-function holoSight(k, u, yc, dark, color) {
+export function holoSight(k, u, yc, dark, color) {
   const hw = 0.021, hh = 0.019, c = 0.005;
   k.box(0.03, yc - hh - 0.004 > 0 ? 0.008 : 0.006, 0.05, 0, yc - hh - 0.003, u, dark);
   k.fprof(
     [[-hw + c, -hh], [hw - c, -hh], [hw, -hh + c], [hw, hh - c], [hw - c, hh], [-hw + c, hh], [-hw, hh - c], [-hw, -hh + c]],
     u - 0.022, u + 0.022, dark,
-    { y: yc, b: 0.001, holes: [[[-hw + 0.004, -hh + 0.004], [hw - 0.004, -hh + 0.004], [hw - 0.004, hh - 0.004], [-hw + 0.004, hh - 0.004]]] },
+    { y: yc, b: 0.0004, holes: [[[-hw + 0.004, -hh + 0.004], [hw - 0.004, -hh + 0.004], [hw - 0.004, hh - 0.004], [-hw + 0.004, hh - 0.004]]] },
   );
   k.box(0.034, 0.03, 0.001, 0, yc, u + 0.012, mat('lens', 0x9fd0ff), { b: 0 });
   k.disc(0.0017, u - 0.004, yc, mat('glow', color, { power: 1.8 }), { back: true, seg: 10 });
@@ -327,7 +338,7 @@ export function buildGun(def, light = false) {
   const bore = mat('bore');
   const brass = mat('brass', 0xc09a48);
 
-  switch (md.type) {
+  switch (md.shape || md.type) {
     // ============================================================ VP-9
     case 'pistol': {
       const slideM = mat('steel', 0x4a4e55);
@@ -684,6 +695,7 @@ export function buildGun(def, light = false) {
       buildFists(out, g, md.accent, light); // modelo do Blender, ver manoplas.js
       break;
     default: {
+      if (SHAPES.has(md.shape)) { buildShape(md.shape, md, k, out, sub, { gunmetal, steelDark, polyDark, rubber, bore }); break; }
       if (RIFLE_TYPES.has(md.type)) { buildRifle(md, k, out, sub, { gunmetal, steelDark, polyDark, rubber, bore }); break; }
       if (HEAVY_TYPES.has(md.type)) { buildHeavy(md, k, out, sub, { gunmetal, steelDark, polyDark, rubber, bore }); break; }
       k.box(0.05, 0.07, 0.4, 0, 0.03, 0.1, gunmetal);

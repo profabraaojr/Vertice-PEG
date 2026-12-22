@@ -242,7 +242,7 @@ const GUARD = { // manoplas: guarda de boxe, punhos baixos ao patrulhar e a bati
 const side = { up: { pos: [-0.01, 0.012, 0], rot: NONE, head: [0, -0.012, -0.01], tilt: [-0.05, 0, -0.03] }, low: { pos: [-0.01, -0.2, 0.13], rot: [-0.72, 0.12, 0], head: NONE, tilt: NONE } };
 const hipUp = { pos: [0.05, -0.33, 0.17], rot: [0.02, 0.04, 0], head: NONE, tilt: [0.02, 0, 0] };
 const HOLD = {
-  ar: rifle(), ar2: rifle(-0.012, -0.01), smg: rifle(0.008, -0.07), shotgun: rifle(0.018),
+  bullpup: rifle(0.01), ar: rifle(), ar2: rifle(-0.012, -0.01), smg: rifle(0.008, -0.07), shotgun: rifle(0.018),
   sniper: rifle(-0.014), svd: rifle(-0.01), spectre: rifle(-0.018), lr50: rifle(-0.034, -0.03), m82: rifle(-0.034, -0.06),
   // no quadril, com os canos abaixo das mãos; ao patrulhar, a boca só baixa um pouco
   minigun: { up: hipUp, low: { ...hipUp, pos: [0.05, -0.36, 0.17], rot: [-0.18, 0.1, 0] } },
@@ -463,12 +463,12 @@ export class HeroModel {
     this.gun = buildGun(def, true);
     this.fists = def.model.type === 'gauntlet';
     const t = def.model.type;
-    const blade = t === 'katana' || t === 'nodachi';
+    const blade = t === 'katana' || t === 'nodachi', knife = t === 'knife';
     this.gun.group.rotation.set(blade ? 0.9 : 0, 0, 0);
     this.gun.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     (this.fists ? this.body : this.gunHolder).add(this.gun.group);
-    this.fit = GESTURES[t] ? bodyHands(t) : null;
-    this.armed = this.fists ? 'r' : blade || def.slot === 'secondary' ? 'p' : 'r';
+    this.fit = GESTURES[t] && !GESTURES[t].one ? bodyHands(t) : null;
+    this.armed = this.fists ? 'r' : blade || knife || def.slot === 'secondary' ? 'p' : 'r';
     if (this.gunPos[this.grip]) this.setGrip(this.armed);
   }
 

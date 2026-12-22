@@ -64,6 +64,62 @@ export const WEAPONS = {
     bot: { pref: 16 },
     desc: 'Pistola pesada. Um disparo na cabeça elimina; o coice cobra disciplina.',
   },
+  guara: {
+    id: 'guara', name: 'Guará .380', caliber: '.380 ACP', optic: 'Mira aberta de três pontos', rangeText: '3 a 25 m', category: 'Pistola compacta', slot: 'secondary',
+    damage: 23, headMult: 3.4, legMult: 0.75, rpm: 430, auto: false, pellets: 1,
+    mag: 15, reserve: 75, reload: 1.3,
+    spread: 0.0075, moveSpread: 0.024, airSpread: 0.09, crouchMult: 0.75, adsMult: 0.55,
+    perShot: 0.01, maxSpread: 0.05, spreadRecover: 0.18,
+    recoil: 1.15, recoilH: 0.3, recoilRecover: 11,
+    range: 20, minFalloff: 0.55, speed: 1.05, adsZoom: 1.15,
+    ballistic: { v: 290, c: 0.0045 }, barrel: '90 mm (3,54")', finish: 'Oxidado',
+    sound: { freq: 1250, low: 165, decay: 0.11, gain: 0.7, tail: 0.12 },
+    model: { type: 'pistol', shape: 'guara', body: 0x1d1e21, accent: 0x9aa1ab },
+    bot: { pref: 12 },
+    desc: 'Compacta de cão aparente. É a pistola mais ágil do arsenal: saca, corre e recarrega rápido, com menos força a distância.',
+  },
+  flecha: {
+    id: 'flecha', name: 'Flecha .22 Competição', caliber: '.22 LR', optic: 'Mira de ponto vermelho', rangeText: '5 a 50 m', category: 'Pistola de competição', slot: 'secondary',
+    damage: 18, headMult: 4, legMult: 0.8, rpm: 520, auto: false, pellets: 1,
+    mag: 16, reserve: 96, reload: 1.4,
+    spread: 0.003, moveSpread: 0.022, airSpread: 0.08, crouchMult: 0.7, adsMult: 0.4,
+    perShot: 0.0045, maxSpread: 0.03, spreadRecover: 0.24,
+    recoil: 0.5, recoilH: 0.14, recoilRecover: 14,
+    range: 28, minFalloff: 0.6, speed: 1.02, adsZoom: 1.3,
+    ballistic: { v: 340, c: 0.0045 }, finish: 'Oxidado',
+    sound: { freq: 1900, low: 230, decay: 0.07, gain: 0.5, tail: 0.08 },
+    model: { type: 'pistol', shape: 'flecha', body: 0x17181a, accent: 0xff2020 },
+    bot: { pref: 16 },
+    desc: 'Pistola de competição com ponto vermelho e recuo quase nulo. Dano baixo no corpo, mas permite acertar a cabeça em sequência.',
+  },
+  cobalto: {
+    id: 'cobalto', name: 'Cobalto 9', caliber: '9 × 19 mm', optic: 'Alça regulável e massa de fibra óptica', rangeText: '5 a 40 m', category: 'Pistola esportiva', slot: 'secondary',
+    damage: 27, headMult: 3.4, legMult: 0.75, rpm: 390, auto: false, pellets: 1,
+    mag: 19, reserve: 76, reload: 1.6,
+    spread: 0.0045, moveSpread: 0.034, airSpread: 0.11, crouchMult: 0.7, adsMult: 0.45,
+    perShot: 0.0075, maxSpread: 0.045, spreadRecover: 0.18,
+    recoil: 1.05, recoilH: 0.24, recoilRecover: 11,
+    range: 30, minFalloff: 0.62, speed: 0.97, adsZoom: 1.2,
+    ballistic: { v: 370, c: 0.004 }, barrel: '120 mm (4,72")', finish: 'Oxidado, placas azuis',
+    sound: { freq: 1050, low: 140, decay: 0.14, gain: 0.78, tail: 0.17 },
+    model: { type: 'pistol', shape: 'cobalto', body: 0x1c1e22, accent: 0x2f6f92 },
+    bot: { pref: 16 },
+    desc: 'Armação de aço e placas azuis. O peso segura o recuo e o pente leva 19 tiros; em troca, é a pistola mais lenta de carregar no corpo.',
+  },
+  trovao: {
+    id: 'trovao', name: 'Trovão .357', caliber: '.357 Magnum', optic: 'Alça regulável e massa em rampa', rangeText: '5 a 45 m', category: 'Revólver', slot: 'secondary',
+    damage: 50, headMult: 3, legMult: 0.78, rpm: 180, auto: false, pellets: 1,
+    mag: 7, reserve: 35, reload: 2.5,
+    spread: 0.0045, moveSpread: 0.045, airSpread: 0.14, crouchMult: 0.72, adsMult: 0.45,
+    perShot: 0.024, maxSpread: 0.07, spreadRecover: 0.13,
+    recoil: 3.6, recoilH: 0.6, recoilRecover: 8.5,
+    range: 40, minFalloff: 0.68, speed: 0.96, adsZoom: 1.25,
+    ballistic: { v: 440, c: 0.0032 }, barrel: '171 mm (6,73")', finish: 'Oxidado',
+    sound: { freq: 720, low: 100, decay: 0.24, gain: 1.0, tail: 0.42 },
+    model: { type: 'revolver', shape: 'trovao', body: 0x34373c, accent: 0x1c1e22 },
+    bot: { pref: 18 },
+    desc: 'Revólver de sete tiros e cano longo com compensador. Mais preciso a distância que a Brasa .50, com recarga mais demorada.',
+  },
   ratel: {
     id: 'ratel', name: 'Ratel MK2', caliber: '9 × 19 mm', optic: 'Mira holográfica', rangeText: '5 a 35 m', category: 'Submetralhadora', slot: 'primary',
     damage: 21, headMult: 2.8, legMult: 0.75, rpm: 880, auto: true, pellets: 1,
@@ -102,6 +158,34 @@ export const WEAPONS = {
     model: { type: 'ar2', body: 0x2a2e33, accent: 0x4d6b8a },
     bot: { pref: 22 },
     desc: 'Rifle estável e controlável. Menos dano por tiro, mais consistência.',
+  },
+  albatroz: {
+    id: 'albatroz', name: 'Albatroz 5,56', caliber: '5,56 × 45 mm', optic: 'Mira holográfica', rangeText: '10 a 90 m', category: 'Fuzil de assalto modular', slot: 'primary',
+    damage: 32, headMult: 3.7, legMult: 0.75, rpm: 600, auto: true, pellets: 1,
+    mag: 30, reserve: 120, reload: 2.3,
+    spread: 0.003, moveSpread: 0.052, airSpread: 0.16, crouchMult: 0.68, adsMult: 0.45,
+    perShot: 0.0055, maxSpread: 0.055, spreadRecover: 0.17,
+    recoil: 0.8, recoilH: 0.34, recoilRecover: 9,
+    range: 55, minFalloff: 0.8, speed: 0.93, adsZoom: 1.35,
+    ballistic: { v: 870, c: 0.0016 }, effective: '450 m', weight: '3,5 kg (vazio)', barrel: '355 mm', length: '850 mm',
+    sound: { freq: 1080, low: 122, decay: 0.13, gain: 0.88, tail: 0.3 },
+    model: { type: 'ar2', shape: 'albatroz', body: 0x8f7b5a, accent: 0x9a8562 },
+    bot: { pref: 25 },
+    desc: 'Fuzil modular cor de areia, com coronha rebatível. Cadência contida de 600 tiros por minuto e boa precisão a média distância.',
+  },
+  arraia: {
+    id: 'arraia', name: 'Arraia BP', caliber: '5,56 × 45 mm', optic: 'Luneta integrada 1,6×', rangeText: '5 a 70 m', category: 'Fuzil compacto (bullpup)', slot: 'primary',
+    damage: 27, headMult: 3.7, legMult: 0.75, rpm: 780, auto: true, pellets: 1,
+    mag: 30, reserve: 120, reload: 2.6,
+    spread: 0.0042, moveSpread: 0.042, airSpread: 0.14, crouchMult: 0.72, adsMult: 0.48,
+    perShot: 0.0058, maxSpread: 0.058, spreadRecover: 0.18,
+    recoil: 0.74, recoilH: 0.46, recoilRecover: 10,
+    range: 38, minFalloff: 0.72, speed: 0.99, adsZoom: 1.6,
+    ballistic: { v: 900, c: 0.0016 },
+    sound: { freq: 1280, low: 135, decay: 0.11, gain: 0.82, tail: 0.24 },
+    model: { type: 'bullpup', shape: 'arraia', body: 0x2b2d31, accent: 0xb9bdc2 },
+    bot: { pref: 18 },
+    desc: 'Compacto, com o carregador atrás do gatilho e luneta embutida na capa. Ágil em corredores e rápido nos disparos; a recarga é mais demorada.',
   },
   longinus: {
     id: 'longinus', name: 'Longinus .338', caliber: '.338 Lapua Magnum', optic: 'Luneta 4–16× · retículo mil-dot', rangeText: '30 a 300 m', category: 'Rifle de precisão', slot: 'primary',
@@ -254,16 +338,38 @@ export const WEAPONS = {
     bot: { pref: 2.0 },
     desc: 'Espada longa de duas mãos: alcance maior e cortes devastadores, ao custo de golpes mais lentos.',
   },
+  baioneta: {
+    id: 'baioneta', name: 'Baioneta Serrilha', caliber: '—', optic: '—', rangeText: 'Até 1,8 m', category: 'Faca tática', slot: 'melee', melee: true,
+    damage: 44, heavyDamage: 100, headMult: 1, legMult: 1, rpm: 165, heavyRpm: 72, auto: true, pellets: 1,
+    mag: 1, reserve: 0, reload: 0, reach: 1.8, arc: 0.6,
+    spread: 0, moveSpread: 0, airSpread: 0, crouchMult: 1, adsMult: 1, perShot: 0, maxSpread: 0, spreadRecover: 1,
+    recoil: 0, recoilH: 0, recoilRecover: 10, range: 1.8, minFalloff: 1, speed: 1.17,
+    sound: { melee: true },
+    model: { type: 'knife', shape: 'baioneta', body: 0x33363a, accent: 0x1b1c1f },
+    bot: { pref: 1.3 },
+    desc: 'Lâmina escura de dorso serrilhado e cabo recartilhado. Cortes rápidos no golpe leve; o pesado é uma estocada. Pelas costas, dano em dobro.',
+  },
+  moreia: {
+    id: 'moreia', name: 'Moreia Tantō', caliber: '—', optic: '—', rangeText: 'Até 1,7 m', category: 'Faca tática', slot: 'melee', melee: true,
+    damage: 40, heavyDamage: 88, headMult: 1, legMult: 1, rpm: 190, heavyRpm: 85, auto: true, pellets: 1,
+    mag: 1, reserve: 0, reload: 0, reach: 1.7, arc: 0.6,
+    spread: 0, moveSpread: 0, airSpread: 0, crouchMult: 1, adsMult: 1, perShot: 0, maxSpread: 0, spreadRecover: 1,
+    recoil: 0, recoilH: 0, recoilRecover: 10, range: 1.7, minFalloff: 1, speed: 1.2,
+    sound: { melee: true },
+    model: { type: 'knife', shape: 'moreia', body: 0x33363a, accent: 0x1b1c1f },
+    bot: { pref: 1.3 },
+    desc: 'Ponta em cinzel e lâmina reta. É a arma mais rápida do arsenal e a que menos pesa ao correr. Pelas costas, dano em dobro.',
+  },
 };
 
-export const PRIMARY_IDS = ['tempest', 'kestrel', 'ratel', 'longinus', 'm82', 'svd', 'spectre', 'lr50', 'bulldog', 'fulgor'];
+export const PRIMARY_IDS = ['tempest', 'kestrel', 'albatroz', 'arraia', 'ratel', 'longinus', 'm82', 'svd', 'spectre', 'lr50', 'bulldog', 'fulgor'];
 // armas pesadas: aparecem no arsenal, mas só valem no modo história e no treino
 export const HEAVY_IDS = ['m134', 'rpg'];
 export const heavyAllowed = (mode) => mode === 'story' || mode === 'training';
 // arma pesada fora do modo história e do treino: volta para o rifle padrão
 export const safePrimary = (id, mode) => (WEAPONS[id] && WEAPONS[id].heavy && !heavyAllowed(mode) ? 'tempest' : id);
-export const SECONDARY_IDS = ['vp9', 'brasa'];
-export const MELEE_IDS = ['katana', 'nodachi'];
+export const SECONDARY_IDS = ['vp9', 'guara', 'flecha', 'cobalto', 'brasa', 'trovao'];
+export const MELEE_IDS = ['katana', 'nodachi', 'baioneta', 'moreia'];
 
 // Barras de atributos (0..1) para a tela de seleção de armas.
 export function weaponStats(def) {

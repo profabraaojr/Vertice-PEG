@@ -249,6 +249,7 @@ export class Menu {
       ['Calibre', def.caliber || '—'],
       ['Mira', def.optic || '—'],
       ['Distância prevista', def.rangeText || '—'],
+      ...[['Alcance eficaz (real)', def.effective], ['Peso', def.weight], ['Cano', def.barrel], ['Comprimento', def.length], ['Acabamento', def.finish]].filter((x) => x[1]),
       ['Dano', def.pellets > 1 ? `${def.damage} × ${def.pellets}` : def.damage],
       ['Cadência', `${def.rpm} dpm`],
       [def.spin ? 'Cinta' : def.rocket ? 'Foguetes' : 'Pente', `${def.mag} / ${def.reserve}`],

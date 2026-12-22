@@ -32,6 +32,9 @@ export const GESTURES = {
 minigun: { kind: 'box', wrap: true, turn: [0.35, 0, -1.571], guard: [-0.173, -0.038, -0.24], grip: [0, 0, -0.002], mag: [0.13, -0.15, -0.05], lug: [0.08, -0.2, -0.03], out: [0.08, -0.32, 0.12] },
   launcher: { kind: 'rocket', wrap: true, guard: [0, -0.03, -0.239], grip: [0, 0.002, -0.005], shell: [-0.02, 0.028, -0.6] },
   pistol: { kind: 'pistol', two: true, guard: PSUP, mag: [-0.012, -0.135, 0.058], lug: [0, -0.07, 0.045] },
+  // fuzil compacto: o carregador entra atrás do punho
+  bullpup: { kind: 'mag', guard: [0, 0.018, -0.195], grip: [0, 0.001, -0.001], mag: [-0.004, -0.1, 0.162], lug: [0, -0.01, 0.17] },
+  knife: { kind: 'blade', one: true, guard: GUARD }, // só a mão direita
   revolver: { kind: 'cyl', two: true, guard: [-0.02, -0.08, 0.06], grip: [0, -0.004, 0.017], mag: [-0.085, -0.055, 0.06] },
 };
 
@@ -174,24 +177,25 @@ export function reloadPose(p, out, type = 'ar', cycle = 1) {
 const setM = (o, m) => { o.matrixAutoUpdate = false; o.matrix.copy(m); o.matrixWorldNeedsUpdate = true; };
 let shellGeo = null;
 // peça que a mão traz durante a recarga: cartucho da escopeta ou carregador rápido do revólver
-function makeProp(kind) {
+function makeProp(kind, n = 6) {
   const g = new THREE.Group();
   const cyl = (r, l, z, m, x = 0, y = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 12).rotateX(Math.PI / 2).translate(x, y, z), m); g.add(o); };
   shellGeo = shellGeo || { red: gunMat('polymer', 0xa02a22), brass: gunMat('brass', 0xc9a24a), dark: gunMat('polymer', 0x1c1e22) };
   if (kind === 'shell') { cyl(0.0095, 0.05, -0.006, shellGeo.red); cyl(0.0099, 0.013, 0.024, shellGeo.brass); } else {
     cyl(0.026, 0.012, 0.012, shellGeo.dark); cyl(0.009, 0.016, 0.024, shellGeo.dark);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.52; cyl(0.0065, 0.03, -0.006, shellGeo.brass, Math.cos(a) * 0.0185, Math.sin(a) * 0.0185); }
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (n === 6 ? 0.52 : 0.45); cyl(0.0065, 0.03, -0.006, shellGeo.brass, Math.cos(a) * 0.0185, Math.sin(a) * 0.0185); }
   }
   g.matrixAutoUpdate = false; g.visible = false;
   return g;
 }
 export function moveParts(gun, type, R, loading) {
   const G = GESTURES[type];
+  if (!G || G.one) return;
   if (gun.mag) { setM(gun.mag, R.mag); gun.mag.visible = R.magOn; }
   if (gun.pump) gun.pump.position.z = R.pump * (G.pump || 0);
   if (G.bolt && gun.slide) gun.slide.position.z = R.slide;
   if (G.kind === 'shell' || G.kind === 'cyl') {
-    if (!gun.prop) { gun.prop = makeProp(G.kind); gun.group.add(gun.prop); }
+    if (!gun.prop) { gun.prop = makeProp(G.kind, gun.rounds); gun.group.add(gun.prop); }
     gun.prop.visible = R.propOn;
     if (R.propOn) { gun.prop.matrix.copy(R.prop); gun.prop.matrixWorldNeedsUpdate = true; }
   }
@@ -327,6 +331,7 @@ export class Arms {
     this.shoulder = { e: V(-0.2, -0.34, 0.12), d: V(0.24, -0.34, 0.16) };
     this.pole = { e: type === 'minigun' ? V(-0.5, -0.5, 0.7) : V(-0.55, -0.8, 0.1), d: V(0.8, -0.6, 0) };
     this.w = V(); this.c = V();
+    if (G.one) this.hand.e.visible = this.sleeve.e.mesh.visible = false;
   }
 
   // toCam: matriz arma -> câmera; left e right: gesto de cada mão no espaço da arma
@@ -334,6 +339,7 @@ export class Arms {
     const { w, c } = this;
     for (const k of ['e', 'd']) {
       const h = this.hand[k];
+      if (!h.visible) continue;
       h.matrix.multiplyMatrices(k === 'e' ? left : right, this.base[k]);
       h.matrixWorldNeedsUpdate = true;
       _m.multiplyMatrices(toCam, h.matrix);

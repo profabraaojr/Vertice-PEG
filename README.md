@@ -291,7 +291,9 @@ Limites conhecidos: como o jogo roda no navegador, quem altera o próprio jogo a
 
 **Modos.** *Equipe contra equipe* (Vanguarda × Sentinela) em rodadas de eliminação, com fase de preparação, cronômetro de 1:55 e vitória por número de rodadas; quando o tempo acaba, vence a equipe com mais sobreviventes ou, em caso de empate, a que tem mais vida somada. *Mata-mata*, todos contra todos, com renascimento em pontos seguros e limite de eliminações ou de tempo. *Treinamento*, com bots que renascem continuamente, munição infinita, estatísticas de precisão e a opção de bots que não revidam.
 
-**Armas.** Dezesseis armas em nove categorias, incluindo as armas pesadas restritas (Ciclone R6 e bazuca): pistolas (VP-9 e Brasa .50), submetralhadora (Ratel MK2), rifles de assalto (Tempest AR-K e Kestrel M7), rifles de precisão (Longinus .338, Ferrão .50, Estepe-63, Espectro .338 LM e Horizonte .50 LR), escopeta (Bulldog 12), energia (Manoplas Fulgor) e corpo a corpo (katanas Kaze e Nodachi Raijin). Cada uma tem dano, multiplicador na cabeça, cadência, pente, reserva, tempo de recarga, recuo vertical e horizontal, dispersão (que cresce com movimento, salto e disparos seguidos e diminui agachado ou mirando), queda de dano com a distância, mobilidade, modelo 3D e som próprios.
+**Armas.** Vinte e quatro armas, incluindo as armas pesadas restritas (Ciclone R6 e bazuca): pistolas (VP-9 e Brasa .50), submetralhadora (Ratel MK2), rifles de assalto (Tempest AR-K e Kestrel M7), rifles de precisão (Longinus .338, Ferrão .50, Estepe-63, Espectro .338 LM e Horizonte .50 LR), escopeta (Bulldog 12), energia (Manoplas Fulgor) e corpo a corpo (katanas Kaze e Nodachi Raijin). Cada uma tem dano, multiplicador na cabeça, cadência, pente, reserva, tempo de recarga, recuo vertical e horizontal, dispersão (que cresce com movimento, salto e disparos seguidos e diminui agachado ou mirando), queda de dano com a distância, mobilidade, modelo 3D e som próprios.
+
+**Arsenal ampliado.** Quatro armas curtas (Guará .380, 15 tiros; Flecha .22 Competição, 16 tiros e ponto vermelho; Cobalto 9, 19 tiros e placas azuis; Trovão .357, revólver de 7 tiros), dois fuzis de 5,56 mm (Albatroz 5,56, modular, 600 tiros por minuto; Arraia BP, compacto, com o carregador atrás do gatilho e luneta integrada) e duas facas (Baioneta Serrilha e Moreia Tantō), mais rápidas e de menor alcance que as espadas. Os nomes são fictícios; capacidade, calibre, cano e cadência seguem as fichas de referência, e dano, precisão e recuo foram definidos para o equilíbrio do jogo.
 
 **Mãos em primeira pessoa.** As mãos usam luvas táticas montadas por código: cada dedo tem três falanges que afinam da base à ponta, levemente achatadas, com saliência e vinco nas articulações, protetores de borracha nos nós e pontas reforçadas; a palma tem o volume das bases do polegar e do mínimo, e o dorso é abaulado. O tecido tem trama fina, costuras, vincos de dobra e um brilho rasante que contorna os dedos. Os dedos se fecham junta por junta até encostar na arma (punho, guarda-mão, cabo ou barra de apoio), então a pegada se adapta a cada modelo.
 
@@ -326,6 +328,7 @@ js/physics.js       colisão e raycast contra o cenário
 js/nav.js           A* e suavização de trajetos
 js/guns.js          modelos detalhados das armas (perfis extrudados, materiais, reflexos)
 js/rifles.js        modelos dos rifles Ferrão .50, Estepe-63, Espectro e Horizonte
+js/arsenal.js       modelos das pistolas, do revólver, dos fuzis e das facas do arsenal ampliado
 js/heavy.js         modelos da Ciclone R6 (canos giratórios) e da bazuca
 js/ordnance.js      foguetes, explosões, foto do professor e caixa de armamento
 js/ranking.js       pontos, níveis e ranking TOP 100 (Supabase)

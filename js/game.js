@@ -30,7 +30,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const oArr = [0, 0, 0];
 const dArr = [0, 0, 0];
 
-const PRIMARY_WEIGHTS = { tempest: 3, kestrel: 3, ratel: 2.2, longinus: 1.2, m82: 0.5, svd: 0.9, spectre: 0.7, lr50: 0, bulldog: 1.4, fulgor: 1.6 };
+const PRIMARY_WEIGHTS = { tempest: 3, kestrel: 3, albatroz: 2.2, arraia: 2, ratel: 2.2, longinus: 1.2, m82: 0.5, svd: 0.9, spectre: 0.7, lr50: 0, bulldog: 1.4, fulgor: 1.6 };
 
 function forward(yaw, pitch, out) {
   const cp = Math.cos(pitch);
