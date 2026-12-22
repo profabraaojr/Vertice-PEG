@@ -93,20 +93,24 @@ Campanha individual do **Agente Falcão**, da unidade tática, com farda própri
 
 | Missão | Cenário | Objetivo |
 |---|---|---|
-| 1. Resgate no Distrito Ferrugem | Distrito Ferrugem (dia) | libertar 3 reféns, levá-los à viatura e neutralizar os sequestradores |
-| 2. Contagem regressiva | Ferrugem à Noite | achar o artefato pelo sinal do detector e desarmá-lo antes do fim da contagem |
-| 3. A caçada a Vugo | Selva Esmeralda | capturar Vugo vivo antes que ele alcance o barco |
-| 4. Olho no alto | Ruínas de Aruanã | do alto, com o rifle de precisão, proteger a equipe até o templo e abater o atirador "Agulha" |
+| 1. Resgate no Distrito Ferrugem | Distrito Ferrugem (dia) | localizar 3 reféns, prender ou neutralizar 7 criminosos e escoltar os reféns até a viatura |
+| 2. Contagem regressiva | Ferrugem à Noite | descobrir em qual de três prédios está o artefato e desarmá-lo antes do fim da contagem |
+| 3. A caçada a Vugo | Selva Esmeralda | identificar Vugo, impedir a fuga de barco e capturá-lo vivo |
+| 4. Olho no alto | Ruínas de Aruanã | do alto, proteger Lima, Prado e Reis, neutralizar o atirador "Agulha" e recuperar as provas |
+
+As quatro operações formam uma história só. Cada uma abre com uma cena curta no próprio cenário e fecha com outra, que leva à seguinte (clique ou toque avança; Enter ou **Pular** encerra a cena). O que se faz numa missão muda a próxima: registrar o material suspeito no depósito antecipa as pistas da missão 2; desarmar o artefato sem erro marca os guarda-costas no radar da missão 3; render Vugo sem disparar contra ele revela a posição de Agulha na missão 4. A quarta missão reconhece se Vugo já foi preso.
+
+Depois da missão 4 vem o encerramento, com a tela **VÉRTICE** e o desempenho da campanha: pontuação acumulada, presos, rendidos, abatidos, civis protegidos, estrelas e classificação final (Falcão de Ouro com 11 ou 12 estrelas, de Prata com 8 a 10, de Bronze abaixo disso).
 
 Regras comuns a todas as missões:
 
 - **Voz de prisão:** mire num suspeito e pressione **E** (no celular, o botão **AÇÃO**). A chance de rendição é maior se ele estiver desprevenido, ferido, perto e sem comparsas ao lado. Criminosos muito feridos também podem se render sozinhos;
 - **Algemar e interagir:** aproxime-se e **segure E** (algemar, libertar refém, abrir o painel do artefato);
-- **Pontuação:** criminoso preso 400, rendido sem algemas 200, abatido 100, missão sem alarme 600, bônus de tempo; atirar em quem já se rendeu tira 500 ("uso excessivo da força"). Cada missão vale até três estrelas, e o melhor resultado fica salvo.
+- **Pontuação:** criminoso preso 400, rendido sem algemas 200, abatido 100, missão sem alarme 600, bônus de tempo; atirar em quem já se rendeu tira 500 ("uso excessivo da força"). Cada criminoso conta uma vez só; quem é morto depois de se render não vale os 100 pontos. Cada missão vale até três estrelas: a pontuação define o nível, e a terceira exige também proteção (sem excesso de força e sem agente caído) e conclusão dentro da meta de tempo. O melhor resultado fica salvo.
 
 Detalhes de cada missão:
 
-1. **Resgate:** se o alarme soar, o agente tem 90 segundos para libertar todos os reféns. Falha se um refém for atingido pelo agente ou se o tempo acabar.
+1. **Resgate:** se o alarme soar, o resgate inteiro, até a viatura, precisa terminar em 90 segundos. Os reféns só avançam com o agente por perto. Falha se um refém for atingido pelo agente (explosões contam) ou se o tempo acabar.
 2. **Bomba:** o artefato fica num de três prédios, sorteado a cada partida. O detector mostra a força do sinal e o bipe acelera com a proximidade; a Central dá pistas do setor. No painel, cortam-se os fios na ordem dos símbolos do visor (teclas 1 a 4 ou toque); um fio fora de ordem tira 25 segundos. Tempo: 5 min (Recruta), 4 min (Soldado), 3 min 10 s (Veterano).
 3. **Captura:** Vugo foge quando percebe o agente. Os tiros o ferem, mas não o matam: ferido, ele se rende. Render Vugo sem disparar contra ele vale 500 pontos extras.
 4. **Atirador de elite:** o agente começa no alto de um bloco de pedra com o Longinus .338. Camuflado, só é localizado por alguns segundos depois de cada disparo (ou se um criminoso chegar muito perto). A equipe avança de ponto em ponto quando o caminho está livre. Falha se toda a equipe cair ou se um civil for atingido.

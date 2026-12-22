@@ -137,13 +137,15 @@ export class Ordnance {
     for (const c of g.combatants) {
       if (!c.alive) continue;
       const self = c === shooter;
-      if (!self && shooter && !g.isEnemy(shooter, c)) continue; // sem fogo amigo
+      const innocent = !!g.story && (c.isHostage || c.isCivilian); // explosão perto de inocente conta como acerto
+      if (!self && !innocent && shooter && !g.isEnemy(shooter, c)) continue; // sem fogo amigo
       const cy = c.pos.y + 1.0;
       const dist = Math.hypot(c.pos.x - p.x, cy - p.y, c.pos.z - p.z);
       if (dist > rk.radius) continue;
       // abrigo: a explosão precisa "ver" o tronco ou a cabeça
       const lift = p.clone().addScaledVector(n, 0.15);
       if (!g.world.clear(lift.x, lift.y, lift.z, c.pos.x, cy, c.pos.z) && !g.world.clear(lift.x, lift.y, lift.z, c.pos.x, c.pos.y + 1.6, c.pos.z)) continue;
+      if (innocent) { g.story.innocentHit(shooter, c); continue; }
       let dmg = rk.minDamage + (def.damage - rk.minDamage) * (1 - dist / rk.radius) ** 1.2;
       if (self) dmg *= rk.self;
       const dir = _a.set(c.pos.x - p.x, 0.4, c.pos.z - p.z).normalize();

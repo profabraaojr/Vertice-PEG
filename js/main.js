@@ -480,7 +480,7 @@ class App {
   restart() {
     if (this.net.active && this.state === 'ended') { this.backToRoom(); return; }
     if (this.net.role === 'guest') { this.backToRoom(); return; }
-    if (this.lastConfig) this.startMatch(this.lastConfig);
+    if (this.lastConfig) this.startMatch({ ...this.lastConfig, intro: false }); // na repetição, direto para a ação
   }
 
   quitToMenu() {
@@ -531,9 +531,9 @@ class App {
     if (this.state === 'playing') {
       if (this.touchUI && this.game.active) this.touchUI.sync(this.game);
       this.game.inputBlocked = false;
-      if (this.input.justPressed('KeyX') && this.map.night && this.game.player && this.game.player.alive) this.setNightVision(!this.nv);
+      if (this.input.justPressed('KeyX') && this.map.night && !this.game.cine && this.game.player && this.game.player.alive) this.setNightVision(!this.nv);
       if (this.net.active && !this.chat.isOpen && (this.input.justPressed('Enter') || this.input.justPressed('KeyT'))) { this.chat.open(); this.input.keys.clear(); }
-      if (this.input.justPressed('KeyB') && !this.game.bulletCam.active) this.openIngameLoadout();
+      if (this.input.justPressed('KeyB') && !this.game.bulletCam.active && !this.game.cine) this.openIngameLoadout();
       else this.game.update(dt);
     } else if (this.state === 'paused' && this.game.active && this.game.coop) {
       // cooperativo: a partida segue enquanto o menu está aberto
@@ -562,6 +562,9 @@ class App {
     r.shadowMap.autoUpdate = false;
     r.shadowMap.needsUpdate = this.odd || !this.map.sun.shadow.map;
     r.clear();
+    // nas cenas, os óculos saem dos olhos; à noite, a câmera clareia por conta própria
+    const cine = this.state === 'playing' || this.state === 'paused' ? this.game.cine : null;
+    if (cine && this.nv) this.setNightVision(false);
     const sight = this.state === 'playing' || this.state === 'paused' ? this.game.sightMode() : '';
     if (sight !== this.sight) {
       this.sight = sight;
@@ -571,11 +574,11 @@ class App {
       if (this.map.night) this.map.hemi.intensity = this.map.baseHemi * (this.nv || sight ? 3 : 1);
     }
     // miras eletrônicas: a noturna amplia a luz; a térmica escurece o cenário e pinta os corpos de branco
-    const gain = sight === 'termica' ? (this.map.night ? 2.4 : 0.42) : sight === 'noturna' ? (this.map.night ? 4.5 : 0.9) : this.nv ? 4.5 : 1;
+    const gain = sight === 'termica' ? (this.map.night ? 2.4 : 0.42) : sight === 'noturna' ? (this.map.night ? 4.5 : 0.9) : cine ? cine.gain : this.nv ? 4.5 : 1;
     r.toneMappingExposure = this.map.exposure * gain;
     r.render(this.scene, this.camera);
     if (sight === 'termica') renderHeat(r, this.scene, this.camera, this.game);
-    const inGame = (this.state === 'playing' || this.state === 'paused') && this.game.active && this.game.player && this.game.player.alive && !this.game.bulletCam.active;
+    const inGame = (this.state === 'playing' || this.state === 'paused') && this.game.active && this.game.player && this.game.player.alive && !this.game.bulletCam.active && !this.game.cine;
     if (inGame) {
       r.clearDepth();
       r.toneMappingExposure = this.map.vmLight * (this.nv ? 5 : 1); // a arma acompanha a luz do mapa

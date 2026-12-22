@@ -63,6 +63,7 @@ export class Game {
     this.teamScore = { A: 0, B: 0 };
     this.listenerPos = new THREE.Vector3();
     this.bulletCam = new BulletCam(this);
+    this.cine = null; // cena do modo história em andamento (js/cinema.js)
     this.currentFov = settings.fov;
     this.deathCam = null;
     this.spectateIdx = 0;
@@ -165,6 +166,7 @@ export class Game {
       this.paused = false;
       this.setupWind();
       this.hud.setupMatch(this);
+      if (this.config.intro) this.story.playIntro();
       return;
     }
 
@@ -231,6 +233,7 @@ export class Game {
   cleanup() {
     if (this.laserDot) this.laserDot.hide();
     this.bulletCam.cancel();
+    if (this.cine) { this.cine.close(); this.cine = null; }
     if (this.pickups) { this.pickups.dispose(); this.pickups = null; }
     this.ordnance.clear();
     for (const c of this.combatants) { c.heavy = null; c.heavyPrev = null; }
@@ -852,6 +855,7 @@ export class Game {
     if (!this.active || (this.paused && !this.coop)) return;
     if (this.isClient) { this.clientUpdate(dt); return; }
     if (this.bulletCam.active) { this.bulletCam.update(dt); return; } // o mundo espera a cena
+    if (this.cine) { this.cine.update(dt); return; } // cenas do modo história
     this.time += dt;
     const mode = this.config.mode;
     const p = this.player;
@@ -878,6 +882,7 @@ export class Game {
     }
     if (this.phase === 'matchEnd') {
       this.phaseT -= dt;
+      if (this.phaseT <= 0 && this.story && this.story.playOutro()) return; // cena de fechamento antes do relatório
       if (this.phaseT <= 0 && this.onMatchEnd) {
         const cb = this.onMatchEnd;
         this.active = false;

@@ -118,9 +118,9 @@
         <div class="story-grid">
           <div class="story-list" id="story-list"></div>
           <div class="story-brief">
-            <p class="sb-tag" id="sb-tag"></p>
-            <h3 id="sb-title"></h3>
+            <div class="sb-hero"><img id="sb-img" alt=""><div><p class="sb-tag" id="sb-tag"></p><h3 id="sb-title"></h3></div></div>
             <div id="sb-text"></div>
+            <div class="sb-goals"><h4>Objetivos principais</h4><ul id="sb-goals"></ul></div>
             <p class="sb-controls" id="sb-controls"></p>
             <label class="opt" id="sb-diff-wrap"><span>Dificuldade</span>
               <div class="seg" id="sb-diff"><button data-v="recruta">Recruta</button><button data-v="soldado">Soldado</button><button data-v="veterano">Veterano</button></div></label>
@@ -131,6 +131,7 @@
         </div>
         <footer class="panel-foot">
           <button class="btn" data-action="back">Voltar</button>
+          <button class="btn hidden" data-action="campaign" id="sb-campaign">Desempenho da campanha</button>
           <div class="grow"></div>
           <button class="btn primary" data-action="story-start" id="sb-start">Iniciar missão</button>
         </footer>
@@ -598,6 +599,24 @@
           <button class="btn hidden" data-action="story" id="end-story">Missões</button>
           <div class="grow"></div>
           <button class="btn primary" data-action="restart" id="end-restart">Jogar novamente</button>
+          <button class="btn primary hidden" data-action="story-next" id="end-next">Próxima missão</button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- encerramento da campanha -->
+    <section class="screen" id="screen-final">
+      <div class="panel wide">
+        <div class="logo fn-logo"><div class="logo-mark"><span></span></div><h1>VÉRTICE</h1><p class="tagline" id="fn-sub"></p></div>
+        <p class="fn-rank" id="fn-rank"></p>
+        <div class="end-stats fn-stats" id="fn-stats"></div>
+        <div class="fn-missions" id="fn-missions"></div>
+        <p class="fn-note" id="fn-note"></p>
+        <footer class="panel-foot">
+          <button class="btn" data-action="quit">Menu principal</button>
+          <button class="btn hidden" data-action="final-report" id="fn-report">Relatório da missão</button>
+          <div class="grow"></div>
+          <button class="btn primary" data-action="story">Missões</button>
         </footer>
       </div>
     </section>

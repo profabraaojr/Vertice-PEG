@@ -5,7 +5,7 @@ import { WEAPONS, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS, MODE_INFO, w
 import { EMBEDDED, BLOCKED_MSG } from './net.js';
 import { MAPS, MAP_IDS } from './map.js';
 import { pwa, isStandalone, platform, promptInstall } from './pwa.js';
-import { CAMPAIGN, missionById, storyProgress } from './story.js';
+import { CAMPAIGN, missionById, storyProgress, campaignTotals, starText } from './story.js';
 import { isTouchDevice } from './touch.js';
 import { trainingBest } from './training.js';
 import { progress, reportMatch, fetchTop100, deleteMine, rankingConfigured } from './ranking.js';
@@ -13,6 +13,10 @@ import { HEROES, FACES, SKINS, EYES, HAIRS, HAIR_COLORS, CAMOS, HEADGEAR, FACEGE
 
 const $ = (id) => document.getElementById(id);
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+
+// imagens das missões (capturadas no próprio jogo); caminhos literais: o build as embute no arquivo único
+const MISSION_IMG = { m1: 'assets/historia/m1.webp', m2: 'assets/historia/m2.webp', m3: 'assets/historia/m3.webp', m4: 'assets/historia/m4.webp' };
+const DIFF = { recruta: 'Recruta', soldado: 'Soldado', veterano: 'Veterano' };
 
 export class Menu {
   constructor(app) {
@@ -72,6 +76,9 @@ export class Menu {
       case 'install': this.openInstall(); break;
       case 'story': if (app.state === 'ended') app.quitToMenu(); this.openStory(); break;
       case 'story-start': this.startStory(); break;
+      case 'story-next': if (this.nextMission) { this.storySel = this.nextMission; app.quitToMenu(); this.openStory(); } break;
+      case 'campaign': this.showFinal(null); break;
+      case 'final-report': this.reset('screen-end'); break;
       case 'training': if (app.state === 'ended') app.quitToMenu(); this.openTraining(); break;
       case 'train-range': this.startTraining('range'); break;
       case 'train-dojo': this.startTraining('dojo'); break;
@@ -611,19 +618,27 @@ export class Menu {
       const b = document.createElement('button');
       b.className = `story-card${m.id === this.storySel ? ' active' : ''}${m.ready ? '' : ' soon'}`;
       const pr = prog[m.id];
-      b.innerHTML = '<small></small><b></b><span></span>';
+      b.innerHTML = '<img alt=""><div><small></small><b></b><span class="sc-stars"></span><span class="sc-state"></span></div>';
+      b.querySelector('img').src = MISSION_IMG[m.id];
       b.querySelector('small').textContent = `Missão ${m.n} · ${m.tag}`;
       b.querySelector('b').textContent = m.title;
-      b.querySelector('span').textContent = !m.ready ? 'Em produção' : pr && pr.done ? `${'★'.repeat(pr.stars)}${'☆'.repeat(3 - pr.stars)} · recorde ${pr.best}` : 'Disponível';
+      const ok = !!(pr && pr.done);
+      b.classList.toggle('done', ok);
+      b.querySelector('.sc-stars').textContent = starText(ok ? pr.stars : 0);
+      b.querySelector('.sc-state').textContent = !m.ready ? 'Em produção' : ok ? `Concluída · recorde ${pr.best.toLocaleString('pt-BR')}` : 'Não concluída';
       b.addEventListener('click', () => { this.storySel = m.id; this.openStory(); });
       list.appendChild(b);
     });
     const m = missionById(this.storySel);
-    $('sb-tag').textContent = `Missão ${m.n} · ${m.tag}`;
+    $('sb-img').src = MISSION_IMG[m.id];
+    $('sb-tag').textContent = `Missão ${m.n} · ${m.tag} · nível ${['', 'fácil', 'médio', 'difícil'][m.level || 1]}`;
     $('sb-title').textContent = m.title;
     const t = $('sb-text');
     t.innerHTML = '';
     m.brief.forEach((line) => { const p = document.createElement('p'); p.textContent = line; t.appendChild(p); });
+    const gl = $('sb-goals');
+    gl.innerHTML = '';
+    (m.goals || []).forEach((x) => { const li = document.createElement('li'); li.textContent = x; gl.appendChild(li); });
     $('sb-controls').textContent = m.ready ? m.controls : 'Esta missão está em produção e chega numa próxima atualização.';
     $('sb-diff-wrap').classList.toggle('hidden', !m.ready);
     $('sb-start').classList.toggle('hidden', !m.ready);
@@ -638,14 +653,50 @@ export class Menu {
       b.onclick = () => { this.storyWpn = b.dataset.v; this.openStory(); };
     });
     const pr = prog[m.id];
-    $('sb-best').textContent = pr && pr.done ? `Melhor resultado: ${pr.best} pontos · ${'★'.repeat(pr.stars)}${'☆'.repeat(3 - pr.stars)}` : '';
+    $('sb-best').textContent = pr && pr.done ? `Melhor resultado: ${pr.best.toLocaleString('pt-BR')} pontos · ${starText(pr.stars)}${pr.run ? ` · ${DIFF[pr.run.diff] || ''}` : ''}` : 'Missão ainda não concluída.';
+    $('sb-best').classList.toggle('none', !(pr && pr.done));
+    $('sb-campaign').classList.toggle('hidden', !CAMPAIGN.some((x) => prog[x.id] && prog[x.id].done));
     if (this.current !== 'screen-story') this.show('screen-story');
   }
 
   startStory() {
     const m = missionById(this.storySel || 'm1');
     if (!m || !m.ready) return;
-    this.app.startMatch({ mode: 'story', mission: m.id, map: m.map, difficulty: this.storyDiff || 'soldado', bots: 0, timeLimit: 0, scoreLimit: 0, rounds: 0, botsShoot: true, storyWeapon: this.storyWpn || '' });
+    this.app.startMatch({ mode: 'story', mission: m.id, map: m.map, difficulty: this.storyDiff || 'soldado', bots: 0, timeLimit: 0, scoreLimit: 0, rounds: 0, botsShoot: true, storyWeapon: this.storyWpn || '', intro: true });
+  }
+
+  // ---------- encerramento e desempenho da campanha ----------
+  // r: resultado da missão 4 recém-concluída; null quando a tela é aberta pelo menu de missões
+  showFinal(r) {
+    const c = campaignTotals();
+    $('fn-sub').textContent = c.complete ? 'Operação Crakem encerrada' : `Campanha em andamento · ${CAMPAIGN.length - c.missing.length} de ${CAMPAIGN.length} missões concluídas`;
+    $('fn-rank').innerHTML = '<small></small><b></b><span></span>';
+    $('fn-rank').querySelector('small').textContent = 'Classificação final';
+    $('fn-rank').querySelector('b').textContent = c.complete ? c.rank : 'Pendente';
+    $('fn-rank').querySelector('span').textContent = `${c.stars} de ${CAMPAIGN.length * 3} estrelas`;
+    const box = $('fn-stats');
+    box.innerHTML = '';
+    [['Pontuação acumulada', c.score.toLocaleString('pt-BR')], ['Presos', c.arrested], ['Rendidos', c.surrendered], ['Abatidos', c.down], ['Civis protegidos', c.civil]].forEach(([k, v]) => {
+      const d = document.createElement('div'); d.innerHTML = '<b></b><span></span>'; d.querySelector('b').textContent = v; d.querySelector('span').textContent = k; box.appendChild(d);
+    });
+    const ms = $('fn-missions');
+    ms.innerHTML = '';
+    for (const m of c.missions) {
+      const d = document.createElement('div');
+      d.innerHTML = '<small></small><b></b><i></i><span></span>';
+      d.querySelector('small').textContent = `Missão ${m.n}`;
+      d.querySelector('b').textContent = m.title;
+      d.querySelector('i').textContent = starText(m.stars);
+      d.querySelector('span').textContent = m.done ? `${m.best.toLocaleString('pt-BR')} pontos` : 'Não concluída';
+      ms.appendChild(d);
+    }
+    const names = (l) => `${l.length > 1 ? 'missões' : 'missão'} ${l.map((m) => m.n).join(', ').replace(/, (\d)$/, ' e $1')}`;
+    const note = [];
+    if (c.missing.length) note.push(`Para fechar a campanha, falta concluir: ${names(c.missing)}.`);
+    if (c.undetailed.length) note.push(`Presos, rendidos, abatidos e civis ainda não contam nestas missões, concluídas antes de o jogo guardar esses números: ${names(c.undetailed)}. Jogue de novo para somar.`);
+    $('fn-note').textContent = note.join(' ');
+    $('fn-report').classList.toggle('hidden', !r);
+    if (r) this.reset('screen-final'); else this.show('screen-final');
   }
 
   // ---------- centro de treinamento ----------
@@ -701,11 +752,31 @@ export class Menu {
     }
     t.appendChild(tb);
     board.appendChild(t);
+    if (st.criteria) {
+      const u = document.createElement('ul');
+      u.className = 'story-crit';
+      for (const [name, ok, text] of st.criteria) {
+        const li = document.createElement('li');
+        li.className = ok ? 'ok' : '';
+        li.innerHTML = '<i></i><b></b><span></span>';
+        li.querySelector('i').textContent = ok ? '★' : '☆';
+        li.querySelector('b').textContent = name;
+        li.querySelector('span').textContent = text;
+        u.appendChild(li);
+      }
+      board.appendChild(u);
+    }
     if (st.success && st.isBest) { const p = document.createElement('p'); p.className = 'story-best'; p.textContent = st.training ? 'Novo recorde neste desafio!' : 'Novo recorde nesta missão!'; board.appendChild(p); }
     $('end-story').classList.remove('hidden');
     $('end-story').textContent = st.backLabel || 'Missões';
     $('end-story').dataset.action = st.backAction || 'story';
     $('end-restart').textContent = st.training ? 'Repetir desafio' : st.success ? 'Repetir missão' : 'Tentar de novo';
+    // a campanha continua: depois de concluir, o caminho natural é a missão seguinte
+    const next = !st.training && st.success && st.next && st.next.ready ? st.next : null;
+    this.nextMission = next ? next.id : null;
+    $('end-next').classList.toggle('hidden', !next);
+    $('end-restart').classList.toggle('primary', !next);
+    if (st.finale) { this.showFinal(r); return; }
     this.reset('screen-end');
   }
 
@@ -777,6 +848,8 @@ export class Menu {
     $('end-story').classList.add('hidden');
     $('end-story').dataset.action = 'story';
     $('end-restart').textContent = 'Jogar novamente';
+    $('end-restart').classList.add('primary');
+    $('end-next').classList.add('hidden');
     if (r.story) { this.showStoryEnd(r); return; }
     $('end-title').textContent = r.title;
     $('end-title').style.color = r.color || '';

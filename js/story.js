@@ -15,6 +15,8 @@ const cellToWorld = (c) => mapCell(c + PAD);
 const charAt = (x, y) => mapChar(x + PAD, y + PAD);
 import { SKINS, EYES, HAIRS, HAIR_COLORS } from './profiles.js';
 import { pick, rand, shuffle, angleDiff, release } from './utils.js';
+import { Cinema, readTime } from './cinema.js';
+import { INTRO, OUTRO, finale } from './roteiro.js';
 
 export const AGENT = { name: 'Agente Falcão', callsign: 'Falcão' };
 export const ORG = 'Crakem';
@@ -32,13 +34,16 @@ export const CAMPAIGN = [
     id: 'm1', n: 1, kind: 'hostage', map: 'ferrugem', ready: true,
     title: 'Resgate no Distrito Ferrugem', tag: 'Sequestro · dia',
     brief: [
-      'A Crakem invadiu um depósito do Distrito Ferrugem e mantém três funcionários como reféns no armazém nordeste.',
-      'Entre, liberte os reféns e leve-os até a viatura no pátio. Prefira dar voz de prisão: criminosos rendidos e algemados valem mais do que abatidos.',
-      'Se o alarme soar, você terá 90 segundos para libertar todos os reféns.',
+      'A Crakem invadiu um depósito do Distrito Ferrugem e mantém três funcionários como reféns. Ninguém sabe o que os criminosos vieram buscar.',
+      'Entre, liberte os três e escolte-os até a viatura. Prefira dar voz de prisão: criminoso algemado vale mais do que abatido.',
+      'Se o alarme soar, o resgate inteiro precisa terminar em 90 segundos.',
     ],
+    goals: ['Localizar os três reféns', 'Prender ou neutralizar os sete criminosos', 'Libertar os reféns e escoltá-los até a viatura'],
+    level: 2,
     controls: 'E (ou AÇÃO no celular): dar voz de prisão mirando no suspeito · segurar E: algemar rendidos e libertar reféns.',
     alarmTime: 90, stars: [2200, 3300],
     hostages: [[24, 2], [29, 4], [33, 6]],
+    evidence: [28, 6],
     crew: [
       { at: [25, 6], hold: true, look: [24, 2] },
       { at: [31, 5], hold: true, look: [29, 4] },
@@ -48,20 +53,27 @@ export const CAMPAIGN = [
       { route: [[28, 10], [33, 10], [33, 15], [26, 15]] },
       { route: [[13, 2], [20, 2], [20, 7], [13, 7]] },
     ],
-    zone: { c0: [23, 1], c1: [34, 7], label: 'armazém nordeste' },
+    zone: { c0: [23, 1], c1: [34, 7], label: 'depósito nordeste' },
     extract: [32, 13], van: [33.6, 12.4],
   },
   {
     id: 'm2', n: 2, kind: 'bomb', map: 'noite', ready: true,
     title: 'Contagem regressiva', tag: 'Atentado a bomba · noite',
     brief: [
-      'Uma ligação anônima avisou: a Crakem escondeu um artefato explosivo num dos prédios do Distrito Ferrugem. A energia foi cortada.',
-      'Use os óculos de visão noturna (X ou NV), siga o sinal do detector e desarme o artefato antes do fim da contagem. Homens da Crakem vigiam a área.',
+      'O material encontrado no depósito era parte de um lote de explosivos. Agora uma denúncia anônima avisa: há um artefato armado em um de três prédios do distrito, e a energia foi cortada.',
+      'Use a visão noturna (X ou NV), siga o sinal do detector, descubra o prédio certo e desarme o artefato antes do fim da contagem.',
       'Para desarmar, corte os fios na ordem dos símbolos mostrados no visor do artefato. Um fio fora de ordem tira 25 segundos do relógio.',
     ],
+    goals: ['Investigar o sinal com o detector', 'Identificar o prédio correto', 'Encontrar e desarmar o artefato'],
+    level: 2,
     controls: 'X: visão noturna · segurar E: abrir o painel do artefato · 1 a 4 (ou toque nos fios): cortar · E: voz de prisão.',
     time: { recruta: 300, soldado: 240, veterano: 190 }, stars: [2200, 3100],
     sites: [[5, 13], [29, 4], [30, 22]],
+    buildings: [
+      { label: 'galpão oeste', c0: [1, 9], c1: [8, 16] },
+      { label: 'depósito nordeste', c0: [23, 1], c1: [34, 7] },
+      { label: 'prédio leste', c0: [26, 19], c1: [34, 26] },
+    ],
     crew: [
       { at: [7, 11], post: true },
       { at: [27, 6], post: true },
@@ -75,10 +87,12 @@ export const CAMPAIGN = [
     id: 'm3', n: 3, kind: 'capture', map: 'selva', ready: true,
     title: 'A caçada a Vugo', tag: 'Captura · selva',
     brief: [
-      `Depois dos atentados, a inteligência localizou ${LEADER}, líder da Crakem, numa cabana na Selva Esmeralda, protegido por guarda-costas.`,
-      `${LEADER} precisa ser capturado vivo para responder à Justiça. Os tiros não o matam: ferido, ele se rende. Ao perceber a sua chegada, ele foge para um barco a oeste.`,
+      `O artefato desarmado levou a investigação até ${LEADER}, líder da Crakem. Ele se esconde numa cabana na Selva Esmeralda, protegido por guarda-costas.`,
+      `${LEADER} precisa ser capturado vivo para responder à Justiça. Os tiros não o matam: ferido, ele se rende. Ao perceber a sua chegada, ele foge para a casa de barcos, a oeste.`,
       'Se ele alcançar o barco, a missão fracassa. Dar voz de prisão sem disparar contra ele vale mais pontos.',
     ],
+    goals: ['Localizar a cabana', `Identificar ${LEADER} e impedir a fuga`, `Capturar ${LEADER} vivo`],
+    level: 3,
     controls: 'E: voz de prisão (mirando) · segurar E: algemar · Shift: correr atrás do fugitivo.',
     stars: [2600, 3500],
     leader: { at: [31, 6] },
@@ -96,15 +110,18 @@ export const CAMPAIGN = [
     id: 'm4', n: 4, kind: 'sniper', map: 'ruinas', ready: true,
     title: 'Olho no alto', tag: 'Tiro de precisão · ruínas',
     brief: [
-      'A Crakem armou uma emboscada nas Ruínas de Aruanã para impedir que a equipe tática chegue ao templo, onde estão as provas contra a organização.',
-      'Do alto de um bloco de pedra, com o rifle de precisão, cubra o avanço dos agentes Lima, Prado e Reis. Elimine os atiradores emboscados, inclusive o atirador de elite "Agulha", de colete vermelho.',
+      `Com ${LEADER} preso, o que resta da Crakem corre para destruir as provas guardadas num antigo templo, nas Ruínas de Aruanã. Elas comprometem a organização inteira.`,
+      'Do alto de um bloco de pedra, com o rifle de precisão, cubra o avanço dos agentes Lima, Prado e Reis. Há uma emboscada no caminho, e o atirador de elite "Agulha", de colete vermelho, faz parte dela.',
       'Camuflado no alto, você só é localizado por alguns segundos depois de cada disparo: escolha bem a hora de atirar.',
       'Há civis na praça. Atingir um civil encerra a missão.',
     ],
+    goals: ['Proteger Lima, Prado e Reis', 'Localizar e neutralizar o atirador Agulha', 'Levar a equipe ao templo e recuperar as provas'],
+    level: 3,
     controls: 'Botão direito (ou MIRA): luneta com 2 níveis de zoom · com a luneta, E dá voz de prisão a até 30 m.',
     stars: [2400, 3300],
     perch: [14.5, 25.5],
     allyStart: [[29, 31], [31, 31], [30, 33]],
+    evidence: [20.6, 2.2],
     allyRoute: [[27, 27], [22, 22], [19, 17], [21, 12], [23, 6], [21, 3]],
     crew: [
       { at: [25, 17], hold: true },
@@ -123,6 +140,24 @@ export const missionById = (id) => CAMPAIGN.find((m) => m.id === id);
 export function storyProgress() {
   if (!settings.story || typeof settings.story !== 'object') settings.story = {};
   return settings.story;
+}
+
+// Situação da campanha inteira: soma a melhor partida de cada missão.
+export function campaignTotals() {
+  const prog = storyProgress();
+  const t = { score: 0, stars: 0, arrested: 0, surrendered: 0, down: 0, civil: 0, missions: [], missing: [], undetailed: [] };
+  for (const m of CAMPAIGN) {
+    const p = prog[m.id] || {};
+    t.missions.push({ n: m.n, title: m.title, done: !!p.done, stars: p.stars || 0, best: p.best || 0 });
+    if (!p.done) { t.missing.push(m); continue; }
+    t.score += p.best || 0;
+    t.stars += p.stars || 0;
+    if (!p.run) { t.undetailed.push(m); continue; } // concluída antes de o jogo guardar os detalhes
+    for (const k of ['arrested', 'surrendered', 'down', 'civil']) t[k] += p.run[k] || 0;
+  }
+  t.complete = !t.missing.length;
+  t.rank = t.stars >= 11 ? 'Falcão de Ouro' : t.stars >= 8 ? 'Falcão de Prata' : 'Falcão de Bronze';
+  return t;
 }
 
 // ------------------------------------------------------------------ utilidades
@@ -168,11 +203,55 @@ export class StoryMission {
     this.allies = [];
     this.civilians = [];
     this.blocksInput = false;
-    this.extraLines = [];
+    this.rings = []; // marcações no chão: somem durante as cenas
   }
 
   after(sec, fn) { this.timers.push({ t: this.game.time + sec, fn }); }
-  radio(who, text, dur = 4) { this.radioQ.push({ who, text, dur }); }
+  // Rádio. 'urgent' passa à frente de tudo; 'chat' é conversa de momento e se perde se demorar a sair.
+  radio(who, text, dur = 0, kind = '') {
+    const m = { who, text, dur: Math.max(dur, readTime(text)), kind, at: this.game.time };
+    if (kind === 'urgent') {
+      this.radioQ = this.radioQ.filter((x) => x.kind !== 'chat');
+      const i = this.radioQ.findIndex((x) => x.kind !== 'urgent');
+      this.radioQ.splice(i < 0 ? this.radioQ.length : i, 0, m);
+      this.radioT = Math.min(this.radioT, 0.9); // a fala em curso é interrompida
+    } else this.radioQ.push(m);
+  }
+
+  pumpRadio(dt) {
+    this.radioT -= dt;
+    if (this.radioT > 0) return;
+    let m = this.radioQ.shift();
+    while (m && m.kind === 'chat' && this.game.time - m.at > 5) m = this.radioQ.shift();
+    if (m) {
+      this.hud.who.textContent = `${m.who}:`;
+      this.hud.say.textContent = m.text;
+      this.hud.radio.classList.remove('hidden');
+      this.hud.radio.classList.toggle('urgent', m.kind === 'urgent');
+      this.radioT = m.dur;
+      this.game.audio.beep(m.kind === 'urgent' ? 2100 : 1700, 0.04, 0.08);
+    } else this.hud.radio.classList.add('hidden');
+  }
+
+  // ---------- cenas ----------
+  showRings(on) { for (const o of this.rings) o.visible = on; }
+
+  playIntro() {
+    const f = INTRO[this.def.kind];
+    this.showRings(false);
+    if (f) this.game.cine = new Cinema(this.game, f(this, storyProgress()), () => { this.game.cine = null; this.showRings(true); this.game.player.applyCamera(this.game.camera, 0); });
+  }
+
+  // devolve true quando a cena de fechamento começou (o relatório espera por ela)
+  playOutro() {
+    if (!this.success || this.outroDone) return false;
+    this.outroDone = true;
+    const f = this.def.kind === 'sniper' ? finale : OUTRO[this.def.kind];
+    if (!f) return false;
+    this.showRings(false);
+    this.game.cine = new Cinema(this.game, f(this, storyProgress()), () => { this.game.cine = null; });
+    return true;
+  }
 
   // ---------- montagem ----------
   setup() {
@@ -237,6 +316,7 @@ export class StoryMission {
     ring.position.set(p.x, (p.y || 0) + 0.04, p.z);
     this.game.scene.add(ring);
     this.objects.push(ring);
+    this.rings.push(ring);
     return ring;
   }
 
@@ -275,7 +355,12 @@ export class StoryMission {
     if (!this.hud) return;
     const ul = this.hud.list;
     ul.innerHTML = '';
-    for (const o of this.objs) {
+    // os objetivos aparecem conforme a operação avança; os já cumpridos saem da lista aos poucos
+    const open = this.objs.filter((o) => o.shown !== false);
+    const done = open.filter((o) => o.done);
+    const keep = new Set(done.slice(-(document.body.classList.contains('touch') ? 1 : 2)));
+    for (const o of open) {
+      if (o.done && !keep.has(o)) continue;
       const li = document.createElement('li');
       li.className = (o.done ? 'done' : '') + (o.optional ? ' bonus' : '');
       const mark = document.createElement('i');
@@ -297,6 +382,24 @@ export class StoryMission {
       o.done = done;
     }
     if (changed) this.renderObjs();
+  }
+
+  // revela um objetivo novo
+  showObj(...ids) {
+    let any = false;
+    for (const o of this.objs) if (ids.includes(o.id) && o.shown === false) { o.shown = true; any = true; }
+    if (any) { this.game.audio.beep(990, 0.1, 0.1); this.renderObjs(); }
+  }
+
+  // o agente está vendo este alvo? (perto do centro da visão e sem parede no meio)
+  sees(b, range, dot = 0.6, h = 1.3) {
+    const p = this.game.player;
+    if (!p.alive) return false;
+    p.eyePos(_v);
+    const dx = b.pos.x - _v.x, dy = b.pos.y + h - _v.y, dz = b.pos.z - _v.z, d = Math.hypot(dx, dy, dz);
+    if (d > range) return false;
+    if (d > 0.8 && (dx * -Math.sin(p.yaw) * Math.cos(p.pitch) + dy * Math.sin(p.pitch) + dz * -Math.cos(p.yaw) * Math.cos(p.pitch)) / d < dot) return false;
+    return this.game.world.clear(_v.x, _v.y, _v.z, b.pos.x, b.pos.y + h, b.pos.z);
   }
 
   setTimer(text, danger) {
@@ -325,7 +428,12 @@ export class StoryMission {
   filterDamage(victim, dmg, attacker) {
     if (victim.isHostage || victim.isCivilian) return attacker && attacker.isPlayer ? dmg : 0;
     if (victim.isPlayer) return dmg * (this.def.kind === 'sniper' ? 0.3 : 0.6); // no alto, o agente fica protegido pela pedra
-    if (victim.isAlly) return attacker && attacker.isPlayer ? 0 : dmg * 0.45;
+    if (victim.isAlly) return attacker && attacker.isPlayer ? 0 : dmg * 0.35; // a terceira estrela pede os três de pé: há tempo para reagir
+    if (victim.surrendered && attacker && attacker.isPlayer && !victim.excessive) {
+      victim.excessive = true;
+      this.excessive++;
+      this.radio('Central', `${AGENT.callsign}, o suspeito estava rendido! Uso excessivo da força.`, 4, 'urgent');
+    }
     if (victim.isLeader) {
       // Vugo precisa ser capturado vivo: os tiros o ferem, mas não o matam
       const hp = Math.max(8, victim.health - dmg);
@@ -333,11 +441,6 @@ export class StoryMission {
       if (attacker && attacker.isPlayer) victim.shotByAgent = true;
       if (hp < 50 && !victim.surrendered) this.after(0.3, () => this.surrender(victim, 'Chega! Eu me rendo... não atira!'));
       if (dmg <= 0) { victim.lastAttacker = attacker; return 0; }
-    }
-    if (victim.surrendered && attacker && attacker.isPlayer && !victim.excessive) {
-      victim.excessive = true;
-      this.excessive++;
-      this.radio('Central', `${AGENT.callsign}, o suspeito estava rendido! Uso excessivo da força.`, 4);
     }
     return dmg;
   }
@@ -393,7 +496,7 @@ export class StoryMission {
       b.model.update(dt, b);
       return true;
     };
-    this.radio(b.name, line || pick(['Não atira! Eu me rendo!', 'Tá bom, tá bom! Perdi!', 'Calma! Tô largando a arma!']), 2.6);
+    this.radio(b.name, line || pick(['Não atira! Eu me rendo!', 'Tá bom, tá bom! Perdi!', 'Calma! Tô largando a arma!']), 2.6, 'chat');
     this.game.audio.beep(1200, 0.09, 0.12);
   }
 
@@ -413,7 +516,7 @@ export class StoryMission {
       if (ob !== b && ob.alive && !ob.surrendered && dist2(ob.pos, b.pos) < 9) ch -= 0.15;
     }
     ch = Math.min(0.95, Math.max(0.05, ch));
-    this.radio(AGENT.callsign, pick(['Polícia! Mãos para o alto!', 'Larga a arma! Agora!', 'Unidade tática! No chão!']), 1.6);
+    this.radio(AGENT.callsign, pick(['Polícia! Mãos para o alto!', 'Larga a arma! Agora!', 'Unidade tática! No chão!']), 1.6, 'chat');
     g.audio.beep(1700, 0.04, 0.08);
     if (Math.random() < ch) this.after(0.45, () => { if (b.alive) this.surrender(b); });
     else {
@@ -423,30 +526,19 @@ export class StoryMission {
         b.lastKnown.copy(p.pos);
         if (!b.hold) b.state = 'chase';
       }
-      this.radio(b.name, b.isLeader ? pick(['Você nunca vai me pegar!', 'A Crakem não se rende!']) : pick(['Nem pensar!', 'Vem me pegar!', 'Aqui ninguém se rende!']), 1.8);
+      this.radio(b.name, b.isLeader ? pick(['Você nunca vai me pegar!', 'A Crakem não se rende!']) : pick(['Nem pensar!', 'Vem me pegar!', 'Aqui ninguém se rende!']), 1.8, 'chat');
     }
   }
 
   // ---------- quadro ----------
   update(dt) {
     const g = this.game;
-    if (this.ended || !g.active) return;
+    if (!g.active) return;
+    this.pumpRadio(dt); // segue no ar depois do fim: é quando a Central confirma o resultado
+    if (this.ended) return;
     const p = g.player;
     const inp = g.inputBlocked ? null : g.input;
     for (let i = this.timers.length - 1; i >= 0; i--) if (g.time >= this.timers[i].t) { const t = this.timers.splice(i, 1)[0]; t.fn(); if (this.ended) return; }
-
-    // rádio
-    this.radioT -= dt;
-    if (this.radioT <= 0) {
-      const m = this.radioQ.shift();
-      if (m) {
-        this.hud.who.textContent = `${m.who}:`;
-        this.hud.say.textContent = m.text;
-        this.hud.radio.classList.remove('hidden');
-        this.radioT = m.dur;
-        g.audio.beep(1700, 0.04, 0.08);
-      } else this.hud.radio.classList.add('hidden');
-    }
 
     // alarme: algum criminoso em combate ou em perseguição
     if (!this.alarm && this.crew.some(({ b }) => b.alive && !b.surrendered && (b.state === 'engage' || b.state === 'chase'))) {
@@ -491,7 +583,7 @@ export class StoryMission {
         consider(b.pos, `Algemar ${b.name}`, 1.3, () => {
           b.cuffed = true;
           b.pose = 'cuffed';
-          this.radio('Central', b.isLeader ? `${LEADER} sob custódia! Missão cumprida, ${AGENT.callsign}.` : `${b.name} sob custódia. Bom trabalho.`, 2.6);
+          if (!b.isLeader) this.radio('Central', `${b.name} sob custódia. ${pick(['Bom trabalho.', 'Menos um.', 'Registrado.'])}`, 2.2, 'chat');
         });
       }
     }
@@ -584,7 +676,9 @@ export class StoryMission {
     this.success = true;
     this.blocksInput = false;
     this.hud.bomb.classList.add('hidden');
-    if (line) this.radio('Central', line, 4);
+    this.radioQ = [];
+    this.radioT = 0;
+    if (line) this.radio('Central', line, 3);
     this.finish('MISSÃO CUMPRIDA', sub || '', '#6dff9e');
   }
 
@@ -594,7 +688,7 @@ export class StoryMission {
     this.hud.wp.classList.add('hidden');
     this.endTime = g.time;
     g.phase = 'matchEnd';
-    g.phaseT = 3.2;
+    g.phaseT = this.success ? 3.6 : 3.2;
     g.announce(title, sub, 3, color, 'matchEnd', { win: this.success });
   }
 
@@ -606,27 +700,45 @@ export class StoryMission {
     const add = (label, count, pts) => { if (!count) return; lines.push([label, count, count * pts]); score += count * pts; };
     const addRaw = (label, shown, pts) => { if (!pts) return; lines.push([label, shown, pts]); score += pts; };
     this.kind.score(this, add, addRaw);
-    const cs = this.crewStatus();
+    // cada criminoso conta uma vez só, pela situação em que terminou
     const leaderFilter = (f) => this.crew.filter(({ b }) => !b.isLeader && f(b)).length;
     add('Criminosos presos', leaderFilter((b) => b.alive && b.cuffed), PTS.cuffed);
     add('Criminosos rendidos (sem algemas)', leaderFilter((b) => b.alive && b.surrendered && !b.cuffed), PTS.surrendered);
-    add('Criminosos abatidos', leaderFilter((b) => !b.alive), PTS.down);
-    void cs;
+    add('Criminosos abatidos', leaderFilter((b) => !b.alive && !b.excessive), PTS.down); // quem já tinha se rendido não vale pontos
     if (this.success && !this.alarm && this.kind.stealthBonus !== false) add('Sem disparar o alarme', 1, PTS.stealth);
     if (this.success) {
-      const T = this.endTime || g.time;
-      const tb = Math.max(0, Math.round((this.kind.parTime || 300) - T) * 2);
-      addRaw('Bônus de tempo', `${Math.round(T)} s`, tb);
+      const tb = Math.max(0, Math.round((this.kind.parTime || 300) - (this.endTime || g.time)) * 2);
+      addRaw('Bônus de tempo', `${Math.round(this.endTime || g.time)} s`, tb);
     }
     add('Uso excessivo da força', this.excessive, PTS.excessive);
     score = Math.max(0, score);
+    const T = this.endTime || g.time, par = this.kind.parTime || 300;
     const [s2, s3] = this.def.stars;
-    const st = this.success ? (score >= s3 ? 3 : score >= s2 ? 2 : 1) : 0;
+    const cs = this.crewStatus();
+    const innocents = this.hostages.length + this.civilians.length; // ferir um deles encerra a missão
+    const alliesDown = this.allies.filter(({ b }) => !b.alive).length;
+    // Estrelas: a pontuação define o nível; a terceira exige também proteção e tempo.
+    const need = this.objs.filter((o) => !o.optional);
+    const safe = !this.excessive && !alliesDown;
+    const quick = T <= par;
+    const perf = score >= s3 ? 3 : score >= s2 ? 2 : 1;
+    const st = this.success ? (perf === 3 && !(safe && quick) ? 2 : perf) : 0;
+    const guard = this.excessive ? 'houve uso excessivo da força' : alliesDown ? `${alliesDown} ${alliesDown === 1 ? 'agente caiu' : 'agentes caíram'}` : innocents ? 'nenhum inocente ferido' : 'sem excesso de força';
+    const criteria = [
+      ['Objetivos', this.success, this.success ? 'operação concluída' : `${need.filter((o) => o.done).length} de ${need.length} cumpridos`],
+      ['Proteção', safe && this.success, guard],
+      ['Desempenho', perf === 3 && this.success, `${score} de ${s3} pontos`],
+      ['Tempo', quick && this.success, `${Math.round(T)} s · meta ${par} s`],
+    ];
     const prog = storyProgress();
     const prev = prog[this.def.id] || {};
+    const isBest = this.success && score >= (prev.best || 0);
     const best = Math.max(prev.best || 0, this.success ? score : 0);
     if (this.success) {
-      prog[this.def.id] = { done: true, best, stars: Math.max(prev.stars || 0, st) };
+      // o registro antigo (done, best, stars) continua igual; 'run' detalha a melhor partida
+      const run = { arrested: cs.cuffed, surrendered: cs.surr, down: cs.down, civil: innocents, allies: this.allies.length - alliesDown, time: Math.round(T), diff: g.config.difficulty };
+      prog[this.def.id] = { ...prev, done: true, best, stars: Math.max(prev.stars || 0, st), run: isBest || !prev.run ? run : prev.run };
+      if (this.kind.legacy) for (const [k, v] of Object.entries(this.kind.legacy(this))) if (v) prog[this.def.id][k] = true;
       saveSettings();
     }
     const acc = p.shots ? Math.round((p.hits / p.shots) * 100) : 0;
@@ -634,7 +746,7 @@ export class StoryMission {
       mode: 'story', rows: [p], title: this.success ? 'MISSÃO CUMPRIDA' : 'MISSÃO FRACASSADA',
       subtitle: this.success ? `Missão ${this.def.n} · ${this.def.title}` : this.reason,
       color: this.success ? '#6dff9e' : '#ff6b5b', playerWon: this.success, acc, hs: 0, time: g.time, teamScore: { A: 0, B: 0 },
-      story: { mission: this.def.id, success: this.success, lines, score, stars: st, best, isBest: this.success && score >= best, next: CAMPAIGN[this.def.n] || null },
+      story: { mission: this.def.id, success: this.success, lines, score, stars: st, criteria, best, isBest, next: CAMPAIGN[this.def.n] || null, finale: this.success && this.def.n === CAMPAIGN.length },
     };
   }
 }
@@ -656,7 +768,10 @@ KINDS.hostage = {
       b.hState = 'tied';
       b.ctrl = (dt, game) => {
         if (b.hState === 'walk') {
-          m.walk(b, dt, game, 3.2, m.extract);
+          // só avança com o agente por perto: é uma escolta
+          const near = dist2(b.pos, game.player.pos) < 17 || dist2(b.pos, m.extract) < 7;
+          if (!near && !m.waitSaid) { m.waitSaid = true; m.radio(b.name, 'Não me deixa sozinho! Eu espero você.', 0, 'chat'); }
+          m.walk(b, dt, game, 3.2, near ? m.extract : null);
           if (dist2(b.pos, m.extract) < 2.4) { b.hState = 'safe'; b.path = null; }
         } else m.walk(b, dt, game, 0, null);
         return true;
@@ -666,64 +781,88 @@ KINDS.hostage = {
     m.extract = W(d.extract);
     addVan(m, d.van);
     m.ring = m.addRing(m.extract);
+    m.evidPos = W(d.evidence);
+    addMaterial(m, m.evidPos);
     m.objs = [
-      { id: 'reach', text: `Infiltre-se no ${d.zone.label}`, done: false },
-      { id: 'free', text: 'Liberte os reféns', n: 0, of: m.hostages.length, done: false },
-      { id: 'extract', text: 'Leve os reféns até a viatura', n: 0, of: m.hostages.length, done: false },
-      { id: 'crew', text: 'Neutralize os sequestradores (prisão vale mais)', n: 0, of: m.crew.length, done: false },
+      { id: 'locate', text: 'Localize os três reféns', n: 0, of: m.hostages.length, done: false },
+      { id: 'crew', text: 'Prenda ou neutralize os criminosos', n: 0, of: m.crew.length, done: false },
+      { id: 'free', text: 'Liberte os reféns', n: 0, of: m.hostages.length, done: false, shown: false },
+      { id: 'extract', text: 'Escolte os reféns até a viatura', n: 0, of: m.hostages.length, done: false, shown: false },
+      { id: 'evid', text: 'Registre o material suspeito', done: false, optional: true, shown: false },
     ];
   },
   playerStart(m) { const sp = m.game.map.teamSpawns.A[0]; return { x: sp.x, z: sp.z, yaw: yawTo(sp, W(m.def.zone.c0)) }; },
   start(m) {
-    m.radio('Central', `${AGENT.callsign}, aqui é a Central. Três reféns no ${m.def.zone.label}. A Crakem tem homens no pátio.`, 5);
+    m.radio('Central', `${AGENT.callsign}, aqui é a Central. Três reféns no ${m.def.zone.label}. A Crakem tem homens no pátio.`);
     m.radio('Central', 'Dê voz de prisão sempre que puder. Queremos esses criminosos vivos.', 4.5);
   },
   onAlarm(m) {
     m.alarmT = m.def.alarmTime;
-    m.radio('Central', `Alarme disparado! ${AGENT.callsign}, você tem ${m.def.alarmTime} segundos para tirar os reféns!`, 4);
-    m.game.announce('ALARME!', `Liberte os reféns em ${m.def.alarmTime} s`, 2.2, '#ff6b5b', 'beep');
+    m.radio('Central', `Alarme disparado! ${AGENT.callsign}, você tem ${m.def.alarmTime} segundos para pôr os reféns na viatura!`, 4, 'urgent');
+    m.game.announce('ALARME!', `Conclua o resgate em ${m.def.alarmTime} s`, 2.2, '#ff6b5b', 'beep');
   },
   interactables(m) {
-    return m.hostages.filter(({ b }) => b.hState === 'tied').map(({ b }) => ({
+    const list = m.evidence ? [] : [{
+      pos: m.evidPos, verb: 'Registrar o material suspeito', need: 1.2, reach: 2,
+      act: () => {
+        m.evidence = true;
+        m.setObj('evid', undefined, true);
+        m.radio('Central', 'Recebemos as imagens. Fios, visores, detonadores... isso não é assalto comum. Vamos analisar.');
+      },
+    }];
+    return list.concat(m.hostages.filter(({ b }) => b.hState === 'tied').map(({ b }) => ({
       pos: b.pos, verb: 'Libertar refém', need: 1.5,
       act: () => {
         b.hState = 'walk';
         b.pose = 'civil';
         b.path = null;
-        m.radio(b.name, pick(['Obrigado! Obrigado!', 'Graças a Deus vocês chegaram!', 'Pensei que não ia sair daqui...']), 2.4);
-        m.radio('Central', 'Refém liberado. Ele está indo para a viatura.', 2.6);
+        b.located = true;
+        m.radio(b.name, pick(['Obrigado! Obrigado!', 'Graças a Deus vocês chegaram!', 'Pensei que não ia sair daqui...']), 2.4, 'chat');
+        if (!m.freeSaid) { m.freeSaid = true; m.radio('Central', 'Refém liberado. Fique perto dele até a viatura.'); }
       },
-    }));
+    })));
   },
   update(m, dt) {
     const p = m.game.player;
-    const allFree = m.hostages.every(({ b }) => b.hState !== 'tied');
-    if (m.alarm && !allFree) {
+    const total = m.hostages.length;
+    const allSafe = m.hostages.every(({ b }) => b.hState === 'safe');
+    if (m.alarm && !allSafe) {
       m.alarmT -= dt;
       m.setTimer(`ALARME · ${Math.max(0, Math.ceil(m.alarmT))} s`, true);
-      if (m.alarmT <= 0) { m.fail('O tempo acabou e os sequestradores feriram os reféns.'); return; }
+      if (m.alarmT <= 30 && !m.warned) { m.warned = true; m.radio('Central', 'Trinta segundos! Tire essa gente daí!', 0, 'urgent'); }
+      if (m.alarmT <= 0) { m.fail('O tempo acabou antes do fim do resgate, e os sequestradores feriram os reféns.'); return; }
     } else m.setTimer(null);
     if (!m.entered && p.alive && inBox(p.pos, m.def.zone)) {
       m.entered = true;
-      m.setObj('reach', undefined, true);
-      m.radio('Central', 'Você está dentro. Cuidado com os reféns na linha de tiro.', 3.5);
+      m.showObj('evid');
+      m.radio('Central', 'Você está dentro. Cuidado com os reféns na linha de tiro.');
     }
+    for (const { b } of m.hostages) if (!b.located && m.sees(b, 16, 0.6, 0.9)) b.located = true;
+    const located = m.hostages.filter(({ b }) => b.located).length;
+    if (located && !m.locSaid) { m.locSaid = true; m.radio('Falcão', 'Contato visual com um refém.', 0, 'chat'); m.showObj('free'); }
     const freed = m.hostages.filter(({ b }) => b.hState !== 'tied').length;
     const saved = m.hostages.filter(({ b }) => b.hState === 'safe').length;
+    if (freed) m.showObj('extract');
     const { neutral } = m.crewStatus();
-    m.setObj('free', freed, freed === m.hostages.length);
-    m.setObj('extract', saved, saved === m.hostages.length);
+    m.setObj('locate', located, located === total);
+    m.setObj('free', freed, freed === total);
+    m.setObj('extract', saved, saved === total);
     m.setObj('crew', neutral, neutral === m.crew.length);
-    if (saved === m.hostages.length && neutral === m.crew.length) { m.win('Reféns a salvo e área limpa. Excelente trabalho, Falcão.', 'Reféns a salvo e área sob controle.'); return; }
+    if (saved === total && !m.safeSaid) { m.safeSaid = true; if (neutral < m.crew.length) m.radio('Central', 'Os três estão na viatura. Agora feche a área: ainda há criminosos soltos.', 0, 'urgent'); }
+    if (saved === total && neutral === m.crew.length) { m.win('Reféns a salvo e área sob controle.', 'Reféns a salvo e área sob controle.'); return; }
     blinkVan(m);
     if (m.ring) m.ring.material.opacity = 0.45 + Math.sin(m.game.time * 4) * 0.25;
   },
   waypoint(m) {
-    const tied = m.hostages.find(({ b }) => b.hState === 'tied');
-    if (tied) return { pos: tied.b.pos, label: 'Refém' };
+    const tied = m.hostages.filter(({ b }) => b.hState === 'tied');
+    const seen = tied.find(({ b }) => b.located);
+    if (seen) return { pos: seen.b.pos, label: 'Refém' };
+    if (tied.length && !m.entered) return { pos: m.hostages[1].b.pos, label: 'Depósito' };
+    if (tied.length) return { pos: tied[0].b.pos, label: 'Procure aqui' };
     if (m.hostages.some(({ b }) => b.hState === 'walk')) return { pos: m.extract, label: 'Viatura' };
     return spottedCrim(m);
   },
+  legacy: (m) => ({ evidence: m.evidence }),
   score(m, add) {
     add('Reféns salvos', m.hostages.filter(({ b }) => b.hState === 'safe').length, PTS.saved);
   },
@@ -739,6 +878,8 @@ KINDS.bomb = {
     const site = pick(d.sites);
     m.bombPos = W(site);
     m.bombSite = site;
+    m.building = d.buildings[d.sites.indexOf(site)];
+    m.checked = new Set();
     m.bombTime = (d.time[m.game.config.difficulty] || d.time.soldado);
     m.bombLeft = m.bombTime;
     m.found = false;
@@ -751,8 +892,11 @@ KINDS.bomb = {
     m.step = 0;
     m.bombObj = addBomb(m, m.bombPos, m.order.map((i) => m.wires[i].sym).join('  '));
     m.objs = [
-      { id: 'find', text: 'Localize o artefato pelo sinal do detector', done: false },
-      { id: 'defuse', text: 'Desarme o artefato', done: false },
+      { id: 'nv', text: 'Ligue a visão noturna', done: false },
+      { id: 'signal', text: 'Investigue o sinal com o detector', done: false },
+      { id: 'building', text: 'Identifique o prédio correto', n: 0, of: d.sites.length, done: false, shown: false },
+      { id: 'find', text: 'Encontre o artefato', done: false, shown: false },
+      { id: 'defuse', text: 'Desarme o artefato', done: false, shown: false },
       { id: 'crew', text: 'Neutralize os vigias da Crakem', n: 0, of: m.crew.length, done: false, optional: true },
     ];
     m.hud.meter.classList.remove('hidden');
@@ -761,14 +905,16 @@ KINDS.bomb = {
   },
   playerStart(m) { const sp = m.game.map.teamSpawns.A[0]; return { x: sp.x, z: sp.z, yaw: Math.PI }; },
   start(m) {
-    m.radio('Central', `${AGENT.callsign}, a energia do distrito caiu. Ligue os óculos de visão noturna.`, 4);
-    m.radio('Central', 'O detector capta o sinal do artefato: quanto mais forte o sinal, mais perto você está.', 4.5);
+    m.radio('Central', `${AGENT.callsign}, a energia do distrito caiu. Ligue os óculos de visão noturna.`);
+    m.radio('Central', 'O detector capta o sinal do artefato: quanto mais forte o sinal, mais perto você está.');
     const s = m.bombSite;
     const ns = s[1] < 18 ? 'norte' : 'sul', ew = s[0] < 18 ? 'oeste' : 'leste';
-    m.after(35, () => { if (!m.found) m.radio('Central', `A triangulação indica a metade ${ns} do distrito.`, 4); });
-    m.after(80, () => { if (!m.found) m.radio('Central', `Mais preciso agora: setor ${ns}-${ew}, dentro de um prédio.`, 4); });
+    // quem registrou o material no depósito deu à Central a frequência do detonador: a pista sai antes
+    const ev = !!(storyProgress().m1 && storyProgress().m1.evidence);
+    m.after(ev ? 18 : 35, () => { if (!m.inBuilding) m.radio('Central', ev ? `Com as imagens que você fez no depósito, isolamos a frequência: metade ${ns} do distrito.` : `A triangulação indica a metade ${ns} do distrito.`); });
+    m.after(ev ? 45 : 80, () => { if (!m.inBuilding) m.radio('Central', `Mais preciso agora: setor ${ns}-${ew}, dentro de um prédio.`); });
   },
-  onAlarm(m) { m.radio('Central', 'Eles sabem que você está aí. Não perca tempo com tiroteio: o artefato é a prioridade.', 4); },
+  onAlarm(m) { m.radio('Central', 'Eles sabem que você está aí. Não perca tempo com tiroteio: o artefato é a prioridade.', 0, 'urgent'); },
   interactables(m) {
     if (m.defused) return [];
     return [{
@@ -793,10 +939,27 @@ KINDS.bomb = {
         m.beepT = Math.max(0.18, Math.min(1.6, d / 22));
         g.audio.beep(d < 12 ? 2100 : 1500, 0.05, Math.max(0.03, 0.22 - d / 260));
       }
+      if (!m.nvOn && document.getElementById('app').classList.contains('nv')) { m.nvOn = true; m.setObj('nv', undefined, true); }
+      if (lvl >= 3 && !m.signal) { m.signal = true; m.setObj('signal', undefined, true); m.showObj('building'); }
+      // prédios visitados: os errados são descartados um a um
+      if (p.alive) for (const z of m.def.buildings) if (!m.checked.has(z) && inBox(p.pos, z)) {
+        m.checked.add(z);
+        m.setObj('building', m.checked.size, z === m.building);
+        m.showObj('building');
+        if (z === m.building) {
+          m.inBuilding = true;
+          m.setObj('signal', undefined, true);
+          m.showObj('find');
+          m.radio('Central', `Sinal máximo no ${z.label}. É este o prédio. Procure no chão.`, 0, 'urgent');
+        } else if (!m.inBuilding) m.radio('Central', `O sinal não vem daqui. ${z.label[0].toUpperCase()}${z.label.slice(1)} descartado.`);
+      }
+      if (m.bombLeft < 60 && !m.warned) { m.warned = true; m.radio('Central', 'Falcão, menos de um minuto!', 0, 'urgent'); }
       if (!m.found && p.alive && d < 7 && g.world.clear(p.pos.x, 1.5, p.pos.z, m.bombPos.x, 0.6, m.bombPos.z)) {
         m.found = true;
-        m.setObj('find', undefined, true);
-        m.radio('Central', 'Artefato à vista! Abra o painel e siga a ordem do visor.', 3.5);
+        m.inBuilding = true;
+        for (const o of m.objs) if (o.id === 'signal' || o.id === 'building' || o.id === 'find') { o.shown = true; m.setObj(o.id, undefined, true); }
+        m.showObj('defuse');
+        m.radio('Central', 'Artefato à vista! Abra o painel e siga a ordem do visor.', 0, 'urgent');
       }
       const led = m.bombObj.led;
       led.visible = Math.floor(g.time * (m.bombLeft < 60 ? 6 : 2)) % 2 === 0;
@@ -809,6 +972,7 @@ KINDS.bomb = {
     if (m.found && !m.defused) return { pos: m.bombPos, label: 'Artefato', red: true };
     return m.found ? null : spottedCrim(m);
   },
+  legacy: (m) => ({ intact: !m.wrong }),
   score(m, add, addRaw) {
     if (m.defused) {
       add('Artefato desarmado', 1, 1500);
@@ -870,7 +1034,7 @@ function cutWire(m, i) {
       m.setObj('defuse', undefined, true);
       m.setTimer(null);
       m.hud.meter.classList.add('hidden');
-      m.win('Artefato desarmado. O distrito está seguro. Ótimo trabalho, Falcão.', 'Artefato desarmado com sucesso.');
+      m.win('Artefato desarmado. O distrito está seguro.', 'Artefato desarmado com sucesso.');
     }
   } else {
     m.wrong++;
@@ -908,24 +1072,39 @@ KINDS.capture = {
     addBoat(m, m.escape);
     m.objs = [
       { id: 'camp', text: `Localize a ${d.camp.label}`, done: false },
-      { id: 'catch', text: `Capture ${LEADER} vivo (renda e algeme)`, done: false },
+      { id: 'ident', text: `Identifique ${LEADER}`, done: false, shown: false },
+      { id: 'escape', text: 'Impeça a fuga pelo rio', done: false, shown: false },
+      { id: 'catch', text: `Capture ${LEADER} vivo (renda e algeme)`, done: false, shown: false },
       { id: 'crew', text: 'Neutralize os guarda-costas', n: 0, of: m.crew.length - 1, done: false, optional: true },
     ];
   },
   playerStart(m) { const sp = m.game.map.teamSpawns.A[0]; return { x: sp.x, z: sp.z, yaw: yawTo(sp, W(m.def.leader.at)) }; },
   start(m) {
-    m.radio('Central', `${AGENT.callsign}, ${LEADER} está escondido na cabana a nordeste. Ele tem guarda-costas.`, 4.5);
-    m.radio('Central', `Lembre-se: queremos ${LEADER} vivo. Se ele chegar ao barco, perdemos o rastro.`, 4.5);
+    m.radio('Central', `${AGENT.callsign}, ${LEADER} está na cabana a nordeste. Ele tem guarda-costas.`);
+    m.radio('Central', `Queremos ${LEADER} vivo. Se ele chegar ao barco, perdemos o rastro.`);
+    // artefato entregue intacto na missão 2: o rádio dos guarda-costas foi decifrado
+    if (storyProgress().m2 && storyProgress().m2.intact) {
+      for (const { b } of m.crew) if (!b.isLeader) b.spotted = { A: m.game.time + 40 };
+      m.radio('Central', 'O circuito que você preservou nos deu o canal deles. Marcamos os guarda-costas no seu radar por alguns segundos.');
+    }
   },
-  onAlarm(m) { m.radio('Central', `Os guarda-costas viram você. Fique de olho em ${LEADER}: ele vai tentar fugir!`, 4); },
+  onAlarm(m) { m.radio('Central', `Os guarda-costas viram você. Fique de olho em ${LEADER}: ele vai tentar fugir!`, 0, 'urgent'); },
   update(m, dt) {
     const g = m.game;
     const p = g.player;
     const L = m.leader;
-    if (!m.campFound && p.alive && (inBox(p.pos, m.def.camp) || (dist2(p.pos, L.pos) < 18 && g.world.clear(p.pos.x, 1.6, p.pos.z, L.pos.x, 1.4, L.pos.z)))) {
+    if (!m.campFound && p.alive && (inBox(p.pos, m.def.camp) || dist2(p.pos, W(m.def.leader.at)) < 19)) {
       m.campFound = true;
       m.setObj('camp', undefined, true);
-      m.radio('Central', `Contato visual com ${LEADER}!`, 3);
+      m.showObj('ident');
+      m.radio('Central', 'É essa a cabana. Confirme se ele está aí.');
+    }
+    if (!m.ident && L.alive && (m.sees(L, 32, 0.8) || L.surrendered)) {
+      m.ident = m.campFound = true;
+      m.setObj('camp', undefined, true);
+      m.showObj('ident', 'escape', 'catch');
+      m.setObj('ident', undefined, true);
+      m.radio('Falcão', `Contato visual. É ${LEADER}.`);
     }
     // fuga: com o alarme e o agente por perto, ou ao vê-lo
     if (!L.fleeing && !L.surrendered && L.alive) {
@@ -937,20 +1116,23 @@ KINDS.capture = {
           m.walk(L, dt2, game, L.health < 70 ? 3.3 : 4.1, m.escape);
           return true;
         };
-        m.radio(LEADER, pick(['Segurem ele! Eu vou para o barco!', 'Vocês nunca vão me pegar!']), 3);
-        m.radio('Central', `${LEADER} está fugindo para o barco a oeste! Atrás dele!`, 3.5);
+        m.showObj('escape', 'catch');
+        m.radio(LEADER, pick(['Segurem ele! Eu vou para o barco!', 'Vocês nunca vão me pegar!']), 0, 'urgent');
+        m.radio('Central', `${LEADER} está fugindo para o barco a oeste! Atrás dele!`, 0, 'urgent');
         g.announce('FUGA!', `${LEADER} corre para o barco`, 2, '#ffb057', 'beep');
       }
     }
     if (L.fleeing && !L.surrendered) {
       const d = dist2(L.pos, m.escape);
       m.setTimer(`${LEADER} A ${Math.round(d)} m DO BARCO`, d < 20);
+      if (d < 25 && !m.warned) { m.warned = true; m.radio('Central', 'Ele está quase no barco! Fira-o, se for preciso: ele se rende.', 0, 'urgent'); }
       if (d < 2.6) { m.fail(`${LEADER} alcançou o barco e escapou.`); return; }
     } else m.setTimer(null);
     const guards = m.crew.filter(({ b }) => !b.isLeader);
     const neutral = guards.filter(({ b }) => !b.alive || b.surrendered).length;
     m.setObj('crew', neutral, neutral === guards.length);
-    if (L.cuffed) { m.setObj('catch', undefined, true); m.win(`${LEADER} está preso. A Crakem perdeu o seu líder. Missão cumprida, Falcão!`, `${LEADER} capturado vivo.`); return; }
+    if (L.surrendered && !m.stopSaid) { m.stopSaid = true; m.showObj('escape', 'catch'); m.setObj('escape', undefined, true); m.radio('Central', `Ele se rendeu. Algeme ${LEADER} antes que os outros cheguem.`, 0, 'urgent'); }
+    if (L.cuffed) { m.setObj('catch', undefined, true); m.win(`${LEADER} sob custódia. Vivo.`, `${LEADER} capturado vivo.`); return; }
     if (m.escapeRing) m.escapeRing.material.opacity = 0.45 + Math.sin(g.time * 5) * 0.3;
   },
   waypoint(m) {
@@ -959,6 +1141,7 @@ KINDS.capture = {
     if (L.fleeing || m.campFound) return { pos: L.pos, label: LEADER, red: true };
     return { pos: W(m.def.leader.at), label: 'Cabana' };
   },
+  legacy: (m) => ({ vugo: m.leader.cuffed, clean: !m.leader.shotByAgent }),
   score(m, add) {
     const L = m.leader;
     if (L.cuffed) {
@@ -1002,13 +1185,18 @@ KINDS.sniper = {
       };
       return civ;
     });
+    m.evidObj = addProofs(m, { x: cellToWorld(0) + d.evidence[0] * 2, z: cellToWorld(0) + d.evidence[1] * 2 });
     const sharp = m.crew.find(({ c }) => c.marksman);
     if (sharp) m.marksman = sharp.b;
     m.waypointIdx = 0;
     m.objs = [
-      { id: 'cover', text: 'Proteja a equipe até o templo', done: false },
-      { id: 'marks', text: 'Elimine o atirador de elite "Agulha"', done: false },
-      { id: 'crew', text: 'Neutralize os atiradores emboscados', n: 0, of: m.crew.length, done: false },
+      { id: 'cover', text: 'Proteja Lima, Prado e Reis', n: 3, of: 3, done: false },
+      { id: 'ident', text: 'Identifique as ameaças', n: 0, of: m.crew.length, done: false },
+      { id: 'crew', text: 'Neutralize a emboscada', n: 0, of: m.crew.length, done: false, shown: false },
+      { id: 'loc', text: 'Localize Agulha (colete vermelho)', done: false, shown: false },
+      { id: 'marks', text: 'Neutralize Agulha', done: false, shown: false },
+      { id: 'arrive', text: 'Leve a equipe ao templo', n: 0, of: 3, done: false, shown: false },
+      { id: 'evid', text: 'Recupere as provas', done: false, shown: false },
       { id: 'civ', text: 'Nenhum civil ferido', done: true },
     ];
   },
@@ -1019,21 +1207,47 @@ KINDS.sniper = {
     g.player.resetView();
     g.viewmodel.setWeapon(g.player.weapon.def, false);
     g.player.pos.y = 2.7;
-    m.radio('Central', `${AGENT.callsign}, você está no ponto de observação. A equipe vai avançar até o templo ao norte.`, 4.5);
-    m.radio('Agente Lima', 'Equipe pronta. Contamos com você lá em cima, Falcão.', 3.5);
-    m.radio('Central', 'Atenção: o atirador "Agulha" usa colete vermelho e fica perto do templo. Civis na praça.', 4.5);
+    const p3 = storyProgress().m3 || {};
+    if (p3.done) m.radio('Central', `${LEADER} está sob custódia graças a você, ${AGENT.callsign}. Agora faltam as provas, no templo ao norte.`);
+    else m.radio('Central', `${LEADER} segue foragido, mas as provas não podem esperar. O templo fica ao norte, ${AGENT.callsign}.`);
+    m.radio('Agente Lima', 'Equipe pronta. Contamos com você lá em cima, Falcão.');
+    m.radio('Central', 'O atirador "Agulha" usa colete vermelho e fica perto do templo. Atenção: há civis na praça.');
+    // Vugo rendido sem um tiro resolveu falar: entrega a posição do atirador
+    if (p3.clean && m.marksman) m.after(4, () => {
+      m.marksman.spotted = { A: m.game.time + 40 };
+      m.marksman.known = true;
+      m.radio('Central', `${LEADER} resolveu falar. Marcamos a posição de Agulha para você.`);
+    });
     m.after(6, () => { m.advance = true; });
   },
-  onAlarm(m) { m.radio('Agente Prado', 'Contato! Emboscada à frente!', 2.6); },
+  onAlarm(m) { m.showObj('crew', 'loc'); m.radio('Agente Prado', 'Contato! Emboscada à frente!', 0, 'urgent'); },
   onKill(m, victim) {
-    if (victim === m.marksman) m.radio('Central', 'Agulha neutralizado! Belo tiro.', 3);
-    if (victim.isAlly) m.radio('Central', `${victim.name} foi atingido! Proteja os outros.`, 3);
+    if (victim === m.marksman) m.radio('Central', 'Agulha neutralizado! Belo tiro.', 0, 'urgent');
+    if (victim.isAlly) m.radio('Central', `${victim.name} foi atingido! Proteja os outros.`, 0, 'urgent');
   },
   update(m, dt) {
     const g = m.game;
     // a equipe avança de ponto em ponto quando não há atirador ativo perto do próximo ponto
     const alive = m.allies.filter(({ b }) => b.alive);
     if (!alive.length) { m.fail('Toda a equipe foi abatida.'); return; }
+    // identificar é olhar: a ameaça precisa ficar no centro da visão ou da luneta
+    const zoom = g.player.zoomLevel > 0;
+    for (const { b } of m.crew) {
+      if (b.known) continue;
+      if (b.alive && !b.surrendered && !m.sees(b, zoom ? 200 : 60, zoom ? 0.9985 : 0.985)) { b.lookT = 0; continue; }
+      b.lookT = (b.lookT || 0) + dt;
+      if (b.alive && !b.surrendered && b.lookT < 0.25) continue;
+      b.known = true;
+      if (!b.alive) continue;
+      b.spotted = { ...(b.spotted || {}), A: g.time + 12 };
+      if (b === m.marksman) m.radio('Central', 'Colete vermelho: é Agulha. Tire-o de lá.', 0, 'urgent');
+      else if (!m.idSaid) { m.idSaid = true; m.radio('Falcão', 'Tenho um atirador emboscado na mira.', 0, 'chat'); }
+    }
+    const known = m.crew.filter(({ b }) => b.known).length;
+    m.setObj('ident', known, known === m.crew.length);
+    if (known) m.showObj('crew', 'loc');
+    if (m.marksman && m.marksman.known) { m.showObj('loc', 'marks'); m.setObj('loc', undefined, true); }
+    m.setObj('cover', alive.length);
     if (m.advance) {
       const route = m.def.allyRoute.map(W);
       const next = route[m.waypointIdx];
@@ -1041,19 +1255,52 @@ KINDS.sniper = {
       const arrived = alive.every(({ b }) => dist2(b.pos, next) < 4 || b.state === 'engage');
       if (!threat && arrived && m.waypointIdx < route.length - 1) {
         m.waypointIdx++;
-        if (m.waypointIdx === route.length - 1) m.radio('Agente Lima', 'Templo à vista. Último trecho!', 3);
+        if (m.waypointIdx === route.length - 1) { m.showObj('arrive'); m.radio(alive[0].b.name, 'Templo à vista. Último trecho!', 0, 'chat'); }
       }
       for (const { b } of alive) {
         b.routeIdx = threat && m.waypointIdx > 0 ? m.waypointIdx - 1 : m.waypointIdx;
         if (b.state === 'roam' && !b.path) { const goal = route[b.routeIdx]; b.setPath(g, goal.x + rand(-1.5, 1.5), goal.z + rand(-1.5, 1.5)); }
       }
       const route2 = route[route.length - 1];
-      const done = m.waypointIdx === route.length - 1 && alive.some(({ b }) => dist2(b.pos, route2) < 5);
+      const last = m.waypointIdx === route.length - 1;
+      const inside = last ? alive.filter(({ b }) => dist2(b.pos, route2) < 6.5) : [];
+      if (inside.length) m.arriveT = (m.arriveT || 0) + dt;
+      // espera todos os que estão de pé; quem ficar preso no caminho não trava a missão
+      const done = inside.length > 0 && (inside.length === alive.length || m.arriveT > 25);
       const { neutral } = m.crewStatus();
       m.setObj('crew', neutral, neutral === m.crew.length);
       m.setObj('marks', undefined, !m.marksman || !m.marksman.alive || m.marksman.surrendered);
-      m.setObj('cover', undefined, done);
-      if (done && neutral === m.crew.length) { m.win('A equipe chegou ao templo e as provas estão seguras. Excelente cobertura, Falcão.', 'Equipe protegida e provas recuperadas.'); return; }
+      const arr = m.objs.find((o) => o.id === 'arrive');
+      if (arr.of !== alive.length) { arr.of = alive.length; m.renderObjs(); }
+      if (inside.length) m.showObj('arrive');
+      m.setObj('arrive', inside.length, done);
+      if (done && neutral === m.crew.length) {
+        // área limpa: um dos agentes recolhe as provas
+        if (m.proofT === undefined) {
+          m.proofT = 0;
+          m.showObj('evid');
+          m.carrier = inside[0].b;
+          m.radio(m.carrier.name, 'Estamos dentro. Recolhendo as provas. Cubra a entrada, Falcão.', 0, 'urgent');
+          const spot = { x: m.evidObj.position.x + 0.2, z: m.evidObj.position.z + 1.1 };
+          m.carrier.ctrl = (dt2, game) => {
+            const there = dist2(m.carrier.pos, spot) < 0.9;
+            m.carrier.pose = there ? 'kneel' : null;
+            if (there) m.carrier.yaw = yawTo(m.carrier.pos, m.evidObj.position);
+            m.walk(m.carrier, dt2, game, 2.6, there ? null : spot);
+            m.carrier.atProof = there;
+            return true;
+          };
+        }
+        m.waitProof = (m.waitProof || 0) + dt;
+        if (m.carrier.atProof || m.waitProof > 12) m.proofT += dt;
+        m.setTimer(`PROVAS · ${Math.min(100, Math.round((m.proofT / 6) * 100))}%`, false);
+        if (m.proofT >= 6) {
+          m.setObj('evid', undefined, true);
+          m.setObj('cover', undefined, true);
+          m.win('Equipe no templo e provas recuperadas.', 'Equipe protegida e provas recuperadas.');
+        }
+        return;
+      }
     }
     m.setTimer(`EQUIPE · ${alive.length}/3 de pé`, alive.length < 3);
   },
@@ -1096,6 +1343,48 @@ function addVan(m, [cx, cy]) {
   g.scene.add(grp);
   m.objects.push(grp);
 }
+
+// Caixa com componentes de artefato, achada no depósito (liga as missões 1 e 2)
+function addMaterial(m, p) {
+  const grp = new THREE.Group();
+  const mt = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
+  const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; grp.add(o); return o; };
+  const wood = mt(0x6b5336), inner = mt(0x2a2d27);
+  add(new THREE.BoxGeometry(0.9, 0.04, 0.6), inner, 0, 0.03, 0);
+  for (const z of [-0.3, 0.3]) add(new THREE.BoxGeometry(0.94, 0.3, 0.04), wood, 0, 0.16, z);
+  for (const x of [-0.45, 0.45]) add(new THREE.BoxGeometry(0.04, 0.3, 0.6), wood, x, 0.16, 0);
+  const lid = add(new THREE.BoxGeometry(0.94, 0.04, 0.62), wood, 0.1, 0.2, -0.52); lid.rotation.x = -1.05;
+  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.2, 0.12, 0.42), mt(0x8a7a52), -0.3 + i * 0.22, 0.12, 0);
+  const scr = add(new THREE.BoxGeometry(0.2, 0.06, 0.14), mt(0x1c2220, { roughness: 0.4 }), 0.32, 0.09, 0.14);
+  scr.rotation.y = 0.3;
+  WIRES.forEach((w, i) => { const c = add(new THREE.TorusGeometry(0.07, 0.008, 6, 20), mt(new THREE.Color(w.css)), 0.3 + (i % 2) * 0.06, 0.1 + i * 0.015, -0.12 + i * 0.02); c.rotation.x = Math.PI / 2 - 0.2; });
+  grp.position.set(p.x, 0, p.z);
+  grp.rotation.y = 0.5;
+  m.game.scene.add(grp);
+  m.objects.push(grp);
+}
+
+// Maleta com as provas contra a Crakem, no templo (missão 4 e encerramento)
+function addProofs(m, p) {
+  const grp = new THREE.Group();
+  const mt = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
+  const add = (to, geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; to.add(o); return o; };
+  const shell = mt(0x2b2f33, { roughness: 0.45, metalness: 0.35 }), trim = mt(0xa6abb0, { roughness: 0.35, metalness: 0.8 });
+  add(grp, new THREE.BoxGeometry(0.72, 0.16, 0.5), shell, 0, 0.09, 0);
+  add(grp, new THREE.BoxGeometry(0.74, 0.02, 0.52), trim, 0, 0.17, 0);
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.18, -0.25);
+  add(lid, new THREE.BoxGeometry(0.72, 0.07, 0.5), shell, 0, 0.035, 0.25);
+  grp.add(lid);
+  grp.userData.lid = lid;
+  for (let i = 0; i < 3; i++) { const f = add(grp, new THREE.BoxGeometry(0.2, 0.012 + i * 0.004, 0.32), mt([0xc9a86a, 0xd8d2c2, 0xb58e55][i]), -0.22 + i * 0.22, 0.186, 0.02); f.rotation.y = (i - 1) * 0.12; }
+  add(grp, new THREE.BoxGeometry(0.1, 0.02, 0.07), mt(0x15181b, { roughness: 0.3 }), 0.2, 0.205, 0.12);
+  grp.position.set(p.x, 0, p.z);
+  m.game.scene.add(grp);
+  m.objects.push(grp);
+  return grp;
+}
+
 function blinkVan(m) {
   if (!m.lights) return;
   const on = Math.floor(m.game.time * 3) % 2;
@@ -1136,6 +1425,14 @@ function addBoat(m, p) {
   add(new THREE.BoxGeometry(1.6, 0.5, 4.2), hull, 0, 0.3, 0);
   add(new THREE.BoxGeometry(1.2, 0.08, 3.8), new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.8 }), 0, 0.56, 0);
   add(new THREE.BoxGeometry(0.4, 0.5, 0.4), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 }), 0, 0.8, 1.9);
+  // rampa de água da casa de barcos: o barco fica na água, e não sobre o assoalho
+  const water = add(new THREE.PlaneGeometry(2.5, 5.2), new THREE.MeshStandardMaterial({ color: 0x16383a, roughness: 0.12, metalness: 0.35 }), 0, 0.03, 0);
+  water.rotation.x = -Math.PI / 2;
+  water.castShadow = false;
+  water.receiveShadow = true;
+  const edge = new THREE.MeshStandardMaterial({ color: 0x4a3622, roughness: 0.9 });
+  for (const x of [-1.3, 1.3]) add(new THREE.BoxGeometry(0.12, 0.07, 5.4), edge, x, 0.035, 0);
+  for (const z of [-2.65, 2.65]) add(new THREE.BoxGeometry(2.7, 0.07, 0.12), edge, 0, 0.035, z);
   grp.position.set(p.x - 2.2, 0, p.z);
   g.scene.add(grp);
   m.objects.push(grp);
