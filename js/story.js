@@ -1284,7 +1284,7 @@ KINDS.sniper = {
           const spot = { x: m.evidObj.position.x + 0.2, z: m.evidObj.position.z + 1.1 };
           m.carrier.ctrl = (dt2, game) => {
             const there = dist2(m.carrier.pos, spot) < 0.9;
-            m.carrier.pose = there ? 'kneel' : null;
+            m.carrier.crouchT = Math.min(1, there ? (m.carrier.crouchT || 0) + dt2 * 4 : 0); // agachado junto da maleta
             if (there) m.carrier.yaw = yawTo(m.carrier.pos, m.evidObj.position);
             m.walk(m.carrier, dt2, game, 2.6, there ? null : spot);
             m.carrier.atProof = there;

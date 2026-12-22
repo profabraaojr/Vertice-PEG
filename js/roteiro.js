@@ -111,7 +111,7 @@ export function finale(m, prog) {
   const kase = m.evidObj;
   let falcao = null;
   const carry = () => { const b = team[0]; kase.position.set(b.pos.x + 0.42, b.pos.y + 0.42, b.pos.z + 0.1); kase.rotation.set(0, Math.PI / 2, 0); kase.scale.setScalar(0.6); };
-  const calm = (b) => { b.state = 'roam'; b.target = null; b.targetVisible = false; b.pitch = 0; b.ctrl = null; b.crouching = false; b.vel.set(0, 0, 0); };
+  const calm = (b) => { b.state = 'roam'; b.target = null; b.targetVisible = false; b.pitch = 0; b.ctrl = null; b.pose = null; b.crouching = false; b.crouchT = 0; b.vel.set(0, 0, 0); };
   return [
     // 1. os agentes deixam o templo
     { ...script([['Agente Lima', lost ? 'Provas na mão. Estamos saindo, e nem todos vão andando.' : 'Provas na mão. Os três estão de pé. Estamos saindo.']]),
@@ -123,14 +123,14 @@ export function finale(m, prog) {
       start() {
         kase.scale.setScalar(1); kase.rotation.set(0, 0.35, 0); kase.position.set(X(21.6), 0, X(7.2));
         if (kase.userData.lid) kase.userData.lid.rotation.x = -1.9;
-        team.forEach((b, i) => { b.pos.set(X(21.6 + [0, -0.75, 0.75][i]), 0, X(6.4)); b.yaw = Math.PI; if (!i) b.pose = 'kneel'; });
+        team.forEach((b, i) => { b.pos.set(X(21.6 + [0, -0.75, 0.75][i]), 0, X(6.4)); b.yaw = Math.PI; b.crouchT = i ? 0 : 1; });
       },
       cam: glide([X(22.5), 1.35, X(8.3)], [X(22.1), 1.05, X(8.0)], [X(21.6), 0.35, X(7.1)], [X(21.6), 0.4, X(7.0)], 42) },
     // 3. a Central confirma
     { ...script([
       [C, got ? 'Confirmado. Com Vugo preso e estas provas, a estrutura da Crakem está comprometida, de cima a baixo.' : 'Confirmado. Estas provas comprometem a estrutura da Crakem. Falta Vugo, que segue foragido.'],
       [C, 'Mandados saindo agora em todo o país.']]),
-    start() { team.forEach((b) => { b.pose = null; }); kase.visible = false; },
+    start() { team.forEach((b) => { b.crouchT = 0; }); kase.visible = false; },
     cam: glide(at(24.5, 11, 5), at(28, 16, 13), at(21.6, 5, 1), at(21, 6, 0), 50) },
     // 4. a operação termina
     { ...script([[C, got ? 'Falcão, pode descer. A operação está encerrada.' : 'Falcão, pode descer. Esta parte acabou. A caçada a Vugo continua.'], [F, got ? 'Entendido. Voltando para casa.' : 'Entendido. Ele é o próximo.']]),
