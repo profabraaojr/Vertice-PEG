@@ -188,6 +188,8 @@ Os recordes dos desafios ficam salvos no aparelho.
 
 O Comandante usa as mesmas peças em versão própria, modelada sobre a cabeça dele (`assets/equipamentos.bin`, baixado só quando alguém veste um equipamento). Todas as peças ficam livres desde o início. São só visuais: não protegem e não aparecem na visão em primeira pessoa. A máscara de gás não encaixa com o capuz nem com o capacete antidistúrbio (o editor bloqueia a combinação), e o cabelo fica escondido sob capacete, capuz ou balaclava. Metade dos bots também usa capacete ou máscara.
 
+**Câmera lenta do projétil** (`js/bulletcam.js`): quando o seu tiro na cabeça vai eliminar um adversário a 8 m ou mais, a câmera segue a bala do cano até o alvo. Vale nas partidas contra bots e no modo história; nas salas com outras pessoas não acontece. Um clique ou toque pula a cena. Em Configurações → Gráficos: sempre, só com rifles de precisão ou desligada.
+
 O uniforme em si (colete, cinto, coturnos, luvas e as cores da equipe) é igual para todos; a camuflagem muda só a estampa da farda e das mangas. O personagem aparece em 3D, girando, com um close do rosto. O perfil fica salvo só no navegador do aparelho e pode ser apagado a qualquer momento.
 
 O apelido aparece no placar e no feed de eliminações e é o nome usado nas salas multijogador (um apelido recusado vira "Jogador N"). Os bots usam codinomes de bichos do Brasil (Raposa, Coruja, Jaguar…), com número quando há muitos ("Lobo 2"). No multijogador, a aparência de cada jogador é enviada aos outros.

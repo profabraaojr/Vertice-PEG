@@ -7,6 +7,7 @@ import { Wind, Windsock, WindIndicator, WINDSOCK_SPOTS, windDeflect } from './wi
 import { Player } from './player.js';
 import { Bot } from './bot.js';
 import { TEAMS, FFA_COLORS, BOT_NAMES, WEAPONS, PRIMARY_IDS, SECONDARY_IDS, MELEE_IDS, safePrimary } from './config.js';
+import { BulletCam } from './bulletcam.js';
 import { Ordnance, HeavyPickups } from './ordnance.js';
 import { settings } from './settings.js';
 import { cellToWorld } from './map.js';
@@ -58,6 +59,7 @@ export class Game {
     this.round = 0;
     this.teamScore = { A: 0, B: 0 };
     this.listenerPos = new THREE.Vector3();
+    this.bulletCam = new BulletCam(this);
     this.currentFov = settings.fov;
     this.deathCam = null;
     this.spectateIdx = 0;
@@ -222,6 +224,7 @@ export class Game {
   }
 
   cleanup() {
+    this.bulletCam.cancel();
     if (this.pickups) { this.pickups.dispose(); this.pickups = null; }
     this.ordnance.clear();
     for (const c of this.combatants) { c.heavy = null; c.heavyPrev = null; }
@@ -513,10 +516,16 @@ export class Game {
       if (this.isEnemy(shooter, h.c)) {
         const falloff = h.t <= def.range ? 1 : Math.max(def.minFalloff, 1 - (h.t - def.range) / (def.range * 1.5));
         const mult = h.part === 'head' ? def.headMult : h.part === 'legs' ? def.legMult : 1;
+        const dmg = def.damage * mult * falloff;
+        if (this.bulletCam.wants(shooter, h, dmg, def)) {
+          // câmera lenta: o impacto só acontece no fim da cena
+          this.bulletCam.pending = { victim: h.c, dmg, shooter, part: h.part, dir: d.clone(), def, o: o.clone(), end: _end.clone() };
+          continue;
+        }
         if (def.beam) this.effects.energyHit(_end, d); else this.effects.blood(_end, d, h.part === 'head');
         this.fxRecordEnd(_end, 2, null, null);
         if (!h.c.isPlayer && this.listenerPos.distanceToSquared(_end) < 900) this.audio.fleshHit(_end);
-        this.applyDamage(h.c, def.damage * mult * falloff, shooter, h.part, d, def);
+        this.applyDamage(h.c, dmg, shooter, h.part, d, def);
       } else {
         this.effects.blood(_end, d, false);
       }
@@ -580,7 +589,7 @@ export class Game {
       if (client) sentDirs.push([Math.round(_d.x * 1e4) / 1e4, Math.round(_d.y * 1e4) / 1e4, Math.round(_d.z * 1e4) / 1e4]);
       const end = client ? this.visualShot(p, _o, _d, def) : this.resolveShot(p, _o, _d, def);
       if (def.beam) this.effects.beam(muzzleCopy, end);
-      else if (i < 3 && (def.auto ? w.shotsFired % 2 === 1 : true)) this.effects.tracer(muzzleCopy, end, 300);
+      else if (!this.bulletCam.pending && i < 3 && (def.auto ? w.shotsFired % 2 === 1 : true)) this.effects.tracer(muzzleCopy, end, 300);
     }
     this.fxEndShot(p, def, muzzleCopy);
     if (client) this.net.toHost({ t: 'fire', o: [_o.x, _o.y, _o.z], d: sentDirs, w: def.id });
@@ -601,6 +610,7 @@ export class Game {
     this.effects.playerMuzzleLight(muzzleCopy, !!def.beam);
     p.spottedUntil = this.time + 1.2;
     this.noise(_o, 50, p);
+    if (this.bulletCam.pending) this.bulletCam.begin();
   }
 
   // Bazuca: o foguete sai do ombro na direção da mira (o anfitrião cria o foguete do convidado).
@@ -785,6 +795,7 @@ export class Game {
     // em cooperativo a pausa só bloqueia os comandos locais: a partida dos outros continua
     if (!this.active || (this.paused && !this.coop)) return;
     if (this.isClient) { this.clientUpdate(dt); return; }
+    if (this.bulletCam.active) { this.bulletCam.update(dt); return; } // o mundo espera a cena
     this.time += dt;
     const mode = this.config.mode;
     const p = this.player;

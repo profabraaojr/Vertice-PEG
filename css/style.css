@@ -698,3 +698,15 @@ body.touch #pk-prompt { bottom: auto; top: 24%; font-size: 12px; }
 .end-xp b { font-family: var(--head); font-size: 20px; color: #ffd166; }
 .end-xp span { font-family: var(--head); font-size: 13px; letter-spacing: 0.08em; color: var(--muted); }
 .end-xp p { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+/* câmera lenta do projétil: esconde o HUD e os controles, fecha a imagem em formato de cinema */
+#bullet-cam { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 0.12s; background: radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.62) 100%); }
+#bullet-cam .bar { position: absolute; left: 0; right: 0; height: 9%; background: #000; transition: transform 0.25s ease-out; }
+#bullet-cam .bar.top { top: 0; transform: translateY(-100%); }
+#bullet-cam .bar.bot { bottom: 0; transform: translateY(100%); }
+#bullet-cam .bc-skip { position: absolute; right: calc(20px + env(safe-area-inset-right, 0px)); bottom: calc(2% + env(safe-area-inset-bottom, 0px)); font-family: var(--head); font-size: 13px; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.72); }
+#bullet-cam::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 62% 58% at center, transparent 30%, rgba(0, 0, 0, 0.88) 100%); opacity: 0; transition: opacity 0.35s; }
+#bullet-cam.dark::before { opacity: 1; }
+body.bcam #bullet-cam { opacity: 1; }
+body.bcam #bullet-cam .bar { transform: none; }
+body.bcam #hud, body.bcam #story-hud, body.bcam #train-hud { opacity: 0; }

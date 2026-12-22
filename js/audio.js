@@ -348,6 +348,15 @@ export class AudioEngine {
     this.noiseBurst(this.out(pos), t, 0.08, 'lowpass', 900, 0.35, 1, 300);
   }
 
+  // câmera lenta: estrondo grave e sopro que cresce até o impacto
+  bulletTime(dur) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(this.sfx, t, 1.1, 'sine', 95, 26, 0.55);
+    this.noiseBurst(this.sfx, t, 0.9, 'lowpass', 700, 0.35, 0.8, 70);
+    this.noiseBurst(this.sfx, t + 0.55, Math.max(0.3, dur - 0.55), 'bandpass', 260, 0.3, 1.6, 1500);
+  }
+
   whizz(pos) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

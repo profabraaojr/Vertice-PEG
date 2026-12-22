@@ -389,6 +389,9 @@
             <select id="set-quality"><option value="baixa">Baixa (sem sombras)</option><option value="media">Média</option><option value="alta">Alta</option><option value="ultra">Ultra</option></select></label>
           <label class="opt"><span>Escala de renderização <output id="out-scale"></output></span><input type="range" id="set-scale" min="0.5" max="1" step="0.05"></label>
           <label class="opt"><span>Campo de visão <output id="out-fov"></output></span><input type="range" id="set-fov" min="65" max="105" step="1"></label>
+          <label class="opt"><span>Câmera lenta no tiro na cabeça</span>
+            <select id="set-bulletcam"><option value="sempre">Sempre</option><option value="sniper">Só com rifles de precisão</option><option value="off">Desligada</option></select>
+            <small class="muted">Nas partidas contra bots e no modo história. Um toque ou clique pula a cena.</small></label>
           <label class="opt check"><input type="checkbox" id="set-fps"><span>Mostrar contador de FPS</span></label>
         </div>
         <div class="tab-body" data-tab="audio">

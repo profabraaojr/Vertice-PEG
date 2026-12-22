@@ -512,7 +512,7 @@ class App {
       this.game.inputBlocked = false;
       if (this.input.justPressed('KeyX') && this.map.night && this.game.player && this.game.player.alive) this.setNightVision(!this.nv);
       if (this.net.active && !this.chat.isOpen && (this.input.justPressed('Enter') || this.input.justPressed('KeyT'))) { this.chat.open(); this.input.keys.clear(); }
-      if (this.input.justPressed('KeyB')) this.openIngameLoadout();
+      if (this.input.justPressed('KeyB') && !this.game.bulletCam.active) this.openIngameLoadout();
       else this.game.update(dt);
     } else if (this.state === 'paused' && this.game.active && this.game.coop) {
       // cooperativo: a partida segue enquanto o menu está aberto
@@ -534,7 +534,7 @@ class App {
     r.clear();
     r.toneMappingExposure = this.map.exposure * (this.nv ? 4.5 : 1);
     r.render(this.scene, this.camera);
-    const inGame = (this.state === 'playing' || this.state === 'paused') && this.game.active && this.game.player && this.game.player.alive;
+    const inGame = (this.state === 'playing' || this.state === 'paused') && this.game.active && this.game.player && this.game.player.alive && !this.game.bulletCam.active;
     if (inGame) {
       r.clearDepth();
       r.toneMappingExposure = this.map.vmLight * (this.nv ? 5 : 1); // a arma acompanha a luz do mapa
