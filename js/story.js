@@ -15,7 +15,7 @@ import { pick, rand, shuffle, angleDiff } from './utils.js';
 export const AGENT = { name: 'Agente Falcão', callsign: 'Falcão' };
 export const ORG = 'Crakem';
 export const LEADER = 'Vugo';
-// codinomes fictícios dos integrantes da Crakem (nunca nomes de alunos ou de pessoas reais)
+// codinomes fictícios dos integrantes da Crakem (nunca nomes de pessoas reais)
 const CREW = ['Corvo', 'Sombra', 'Dente', 'Faísca', 'Rato', 'Lâmina', 'Cobra', 'Trovão', 'Ferrugem', 'Gancho', 'Tatu', 'Fumaça'];
 const ALLIES = ['Agente Lima', 'Agente Prado', 'Agente Reis'];
 

@@ -23,8 +23,7 @@ Cobertos:
 - funções e regras do banco do ranking (supabase/ranking.sql);
 - validação das mensagens do multijogador (o anfitrião é a autoridade);
 - workflows do GitHub Actions;
-- qualquer exposição de dados pessoais (prioridade máxima, principalmente se
-  envolver alunos).
+- qualquer exposição de dados pessoais (prioridade máxima).
 
 Fora do escopo:
 

@@ -21,7 +21,6 @@ import { Net } from './net.js';
 import { initGunEnvironment } from './guns.js';
 import { WeaponPreview } from './preview.js';
 import { activeLook, migrateProfiles } from './profiles.js';
-import { showHomageFrame } from './homage.js';
 
 class App {
   constructor() {
@@ -83,7 +82,7 @@ class App {
       if (this.menu.current === 'screen-coop') this.lobby.status('A sala foi encerrada pelo anfitrião ou a conexão caiu.', true);
     };
     this.net.onPeersChange = () => this.lobby.syncPeers();
-    migrateProfiles(); // perfis antigos com nomes da turma são apagados do aparelho
+    migrateProfiles(); // dados de perfis de versões anteriores são apagados do aparelho
     this.menu = new Menu(this);
     watchInputKind(this, () => settings.controlMode || 'auto');
     this.lobby = new Lobby(this);
@@ -152,7 +151,6 @@ class App {
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
     window.__vertice = this; // útil para depuração no console
-    showHomageFrame(); // moldura com os nomes da turma, na abertura
   }
 
   // Perfil ativo mudou: atualiza mangas da arma em primeira pessoa e o rótulo do menu.
@@ -306,7 +304,6 @@ class App {
     this.menu.hideAll();
     this.loadMap(msg.config.map || 'ferrugem');
     this.setNightVision(false);
-    this.map.rerollMural(msg.config.muralSeed ?? Math.random());
     this.game.startClient(msg);
     this.hud.setNightVision(false, this.map.night);
     if (this.map.night) this.toast('Mapa noturno: pressione X para ligar os óculos de visão noturna.');
@@ -410,14 +407,12 @@ class App {
 
   startMatch(cfg) {
     this.audio.init();
-    cfg = { ...cfg, muralSeed: null };
+    cfg = { ...cfg };
     this.lastConfig = { ...cfg };
     this.menu.hideAll();
     this.loadMap(cfg.map || 'ferrugem');
     this.viewmodel.setLook(cfg.mode === 'story' ? { uniform: 'swat' } : activeLook());
     this.setNightVision(false);
-    if (cfg.muralSeed == null) cfg.muralSeed = Math.random();
-    this.map.rerollMural(cfg.muralSeed);
     this.game.start(cfg);
     this.state = 'playing';
     this.hud.setNightVision(false, this.map.night);

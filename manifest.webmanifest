@@ -1,7 +1,7 @@
 {
-  "name": "VÉRTICE PEG — Operações Táticas",
+  "name": "VÉRTICE — Operações Táticas",
   "short_name": "VÉRTICE",
-  "description": "FPS tático em homenagem aos alunos da Escola Estadual Cívico Militar Joaquim Nunes Rocha (1º, 2º e 3º ano PEG).",
+  "description": "FPS tático em primeira pessoa: modo história, multijogador, centro de treinamento e ranking.",
   "lang": "pt-BR",
   "id": "./",
   "start_url": "./",

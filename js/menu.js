@@ -9,7 +9,6 @@ import { isTouchDevice } from './touch.js';
 import { trainingBest } from './training.js';
 import { progress, reportMatch, fetchTop100, deleteMine, rankingConfigured } from './ranking.js';
 import { SKINS, EYES, HAIRS, HAIR_COLORS, CAMOS, HEADGEAR, FACEGEAR, GEAR_COLORS, gearConflict, getLook, defaultLook, sanitizeLook, activeProfile, camoCanvas, cleanNickname, nicknameProblem, saveProfile, deleteProfile } from './profiles.js';
-import { SCHOOL, CLASSES } from './homage.js';
 
 const $ = (id) => document.getElementById(id);
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
@@ -383,7 +382,6 @@ export class Menu {
   // Cada pessoa cria o próprio perfil (apelido e aparência), salvo só neste aparelho.
   // O rascunho (pfDraft) só vale depois de "Salvar perfil".
   initProfiles() {
-    $('homage').textContent = `Homenagem aos alunos da ${SCHOOL} · ${CLASSES}`;
     this.pfYaw = 0.5;
     const hex = (h) => `#${h.toString(16).padStart(6, '0')}`;
     const swatches = (box, list, key) => list.forEach((o) => {

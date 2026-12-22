@@ -1,7 +1,6 @@
 // Perfil do jogador: cada pessoa cria o seu (apelido e aparência), salvo só neste aparelho.
 // A aparência guarda tom de pele, cor dos olhos, estilo e cor de cabelo e a camuflagem da farda.
 // O modelo do uniforme (colete, cinto, coturnos, ombreiras da equipe) é sempre o padrão.
-// A homenagem à turma fica em js/homage.js (só os nomes, na moldura de abertura).
 import * as THREE from 'three';
 import { settings, saveSettings } from './settings.js';
 import { mulberry32 } from './utils.js';
@@ -154,13 +153,16 @@ export function deleteProfile() {
   saveSettings();
 }
 
-// Perfis antigos (nomes da turma, de versões anteriores) não são mais usados: apaga do aparelho.
-const OLD = ['Ana', 'Carlos', 'Damarys', 'Daniel', 'David', 'Enzo', 'Eros', 'Gustavo Correa', 'Gustavo Luiz', 'Gustavo Hideki', 'Jhon', 'João', 'Kayleb', 'Larissa', 'Luiz', 'Matheus', 'Rafael', 'Renato', 'Tamyris'];
+// Dados de perfis de versões anteriores (perfis prontos e aparências por nome) saem do aparelho.
 export function migrateProfiles() {
   let changed = false;
   if (settings.looks) { delete settings.looks; changed = true; }
-  if (settings.profile) { delete settings.profile; changed = true; }
-  if (OLD.includes(cleanNickname(settings.nickname))) { settings.nickname = ''; settings.look = null; changed = true; }
+  if (settings.profile) {
+    // o apelido vinha do perfil pronto escolhido: sai junto com ele
+    if (settings.nickname === settings.profile) { settings.nickname = ''; settings.look = null; }
+    delete settings.profile;
+    changed = true;
+  }
   if (changed) saveSettings();
 }
 

@@ -51,7 +51,7 @@ export class Lobby {
     if (navigator.share) {
       $('mp-share').classList.remove('hidden');
       $('mp-share').addEventListener('click', () => {
-        navigator.share({ title: 'VÉRTICE PEG', text: `Entre na minha sala do VÉRTICE: código ${this.state.code}`, url: this.inviteLink() }).catch(() => {});
+        navigator.share({ title: 'VÉRTICE', text: `Entre na minha sala do VÉRTICE: código ${this.state.code}`, url: this.inviteLink() }).catch(() => {});
       });
     }
     $('mp-chat-form').addEventListener('submit', (e) => {

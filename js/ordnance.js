@@ -312,7 +312,6 @@ export class HeavyPickups {
     const it = this.items[kind];
     const avoid = [];
     for (const s of [...(g.map.teamSpawns.A || []), ...(g.map.teamSpawns.B || [])]) avoid.push({ x: s.x, z: s.z });
-    if (g.map.mural && g.map.mural.group) avoid.push({ x: g.map.mural.group.position.x, z: g.map.mural.group.position.z });
     for (const o of Object.values(this.items)) if (o !== it && o.available) avoid.push({ x: o.group.position.x, z: o.group.position.z });
     if (kind === 'photo') {
       const spots = wallSpots(avoid).filter((s) => !avoid.some((a) => Math.hypot(a.x - s.x, a.z - s.z) < 8));

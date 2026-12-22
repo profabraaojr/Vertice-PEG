@@ -174,9 +174,7 @@ No menu principal, **Centro de treinamento** leva a um complexo com duas áreas 
 
 Os recordes dos desafios ficam salvos no aparelho.
 
-## Homenagem e perfil
-
-**Homenagem.** O jogo homenageia os alunos da Escola Estadual Cívico Militar Joaquim Nunes Rocha (1º, 2º e 3º ano PEG). A cada abertura, uma moldura mostra a escola, as turmas e os nomes dos 19 alunos (Ana, Carlos, Damarys, Daniel, David, Enzo, Eros, Gustavo Correa, Gustavo Luiz, Gustavo Hideki, Jhon, João, Kayleb, Larissa, Luiz, Matheus, Rafael, Renato e Tamyris); um toque, clique ou tecla a fecha. O mural com a foto da turma continua nos mapas. Os nomes não são usados como perfis nem pelos bots.
+## Perfil
 
 **Perfil.** Em **Perfil**, cada pessoa cria o próprio perfil:
 
@@ -190,7 +188,7 @@ Os recordes dos desafios ficam salvos no aparelho.
 
 Todas as peças ficam livres desde o início. São só visuais: não protegem e não aparecem na visão em primeira pessoa. A máscara de gás não encaixa com o capuz nem com o capacete antidistúrbio (o editor bloqueia a combinação), e o cabelo fica escondido sob capacete, capuz ou balaclava. Metade dos bots também usa capacete ou máscara.
 
-O uniforme em si (colete, cinto, coturnos, luvas e as cores da equipe) é igual para todos; a camuflagem muda só a estampa da farda e das mangas. O personagem aparece em 3D, girando, com um close do rosto. O perfil fica salvo só no navegador do aparelho e pode ser apagado a qualquer momento. Perfis de versões anteriores com nomes dos alunos são apagados automaticamente.
+O uniforme em si (colete, cinto, coturnos, luvas e as cores da equipe) é igual para todos; a camuflagem muda só a estampa da farda e das mangas. O personagem aparece em 3D, girando, com um close do rosto. O perfil fica salvo só no navegador do aparelho e pode ser apagado a qualquer momento.
 
 O apelido aparece no placar e no feed de eliminações e é o nome usado nas salas multijogador (um apelido recusado vira "Jogador N"). Os bots usam codinomes de bichos do Brasil (Raposa, Coruja, Jaguar…), com número quando há muitos ("Lobo 2"). No multijogador, a aparência de cada jogador é enviada aos outros.
 
@@ -249,7 +247,7 @@ Durante a partida, **Enter** ou **T** abre o chat (no celular, o botão CHAT). N
 
 ## Licença
 
-O código está sob a licença **MIT** (arquivo `LICENSE`). Não são licenciados: as fotografias `assets/professor.jpg` e `assets/mural-turma.jpg`, os nomes dos alunos homenageados (direito de imagem e LGPD) e o nome e a identidade visual "VÉRTICE" (`TRADEMARKS.md`). Componentes de terceiros mantêm as próprias licenças (`THIRD_PARTY_NOTICES.md`).
+O código está sob a licença **MIT** (arquivo `LICENSE`). Não são licenciados: a fotografia `assets/professor.jpg`, com o nome e a formação do professor (direito de imagem e LGPD), e o nome e a identidade visual "VÉRTICE" (`TRADEMARKS.md`). Componentes de terceiros mantêm as próprias licenças (`THIRD_PARTY_NOTICES.md`).
 
 ## Segurança
 
@@ -265,7 +263,7 @@ Proteções em vigor (revisadas na verificação de segurança do projeto):
 - **Moderação do ranking:** jogadores podem ser bloqueados pela tabela `ranking_ban`; os comandos estão no fim de `supabase/ranking.sql`.
 - **Relato de vulnerabilidades:** veja `SECURITY.md` (relato privado, nunca em issue pública).
 
-Limites conhecidos: como o jogo roda no navegador, quem altera o próprio jogo ainda consegue, por exemplo, mirar automaticamente; o anfitrião confia na direção dos tiros informada pelos convidados. No multijogador, os aparelhos se conectam diretamente (WebRTC), então os jogadores de uma sala podem ver o endereço IP uns dos outros. O site carrega fontes do Google. Os nomes dos alunos na moldura de homenagem e o mural da turma são públicos; recomenda-se manter a autorização da escola ou dos responsáveis.
+Limites conhecidos: como o jogo roda no navegador, quem altera o próprio jogo ainda consegue, por exemplo, mirar automaticamente; o anfitrião confia na direção dos tiros informada pelos convidados. No multijogador, os aparelhos se conectam diretamente (WebRTC), então os jogadores de uma sala podem ver o endereço IP uns dos outros. O site carrega fontes do Google.
 
 ## Controles
 
@@ -333,7 +331,6 @@ supabase/ranking.sql tabela e funções do ranking (executar no painel do Supaba
 js/preview.js       prévia 3D das armas no arsenal
 js/models.js        modelos dos personagens (rosto, olhos, cabelo, farda)
 js/profiles.js      perfil do jogador (apelido, validação, aparência) e camuflagens
-js/homage.js        homenagem à turma: nomes e moldura de abertura
 js/touch.js         controles de toque (joystick, mira por arraste, botões) a partir do layout ativo
 js/touchlayout.js   comandos, layouts prontos, perfis, geometria e exportação dos controles de toque
 js/controleditor.js editor "Personalizar controles"

@@ -19,7 +19,7 @@ Você não pode, sem autorização:
 
 Versões derivadas devem usar outro nome e deixar claro que não são oficiais.
 
-As fotografias e os nomes listados nas exceções do LICENSE não podem ser
+A fotografia e os dados pessoais listados nas exceções do LICENSE não podem ser
 reutilizados em nenhuma hipótese sem autorização escrita.
 
 Nomes de armas reais citados no jogo ou na documentação podem ser marcas de
