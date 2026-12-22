@@ -198,6 +198,8 @@ O apelido aparece no placar e no feed de eliminações e é o nome usado nas sal
 
 (`js/mortes.js`) A queda depende do tiro: direção, parte atingida, arma e distância. Há cinco: tombar (de costas, de bruços ou de lado), ser arremessado (escopeta de perto, calibres pesados, explosão), ajoelhar e cair para a frente, desmontar no lugar (cabeça) e bater na parede e escorregar até sentar. O plano é decidido por quem calcula o dano e enviado aos demais na sala, então todos veem a mesma queda. A arma sai das mãos e cai no chão.
 
+No tiro na cabeça, o corpo fica inteiro e o sangue aparece só no ponto atingido, sem respingos no cenário nem poça.
+
 Configurações → Gráficos → **Sangue nas mortes**: completo (borrifo, mancha na roupa, respingos e poça), leve (só o borrifo do impacto) ou sem sangue.
 
 ## Níveis e ranking TOP 100

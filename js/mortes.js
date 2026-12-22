@@ -84,7 +84,7 @@ const restAt = (c, D, out) => out.set(c.pos.x + D.x * (D.k === PAREDE ? D.s - 0.
 
 // ------------------------------------------------------------------ animação
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ax = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _hand = new THREE.Matrix4(), _m = new THREE.Matrix4(), _s = new THREE.Vector3();
-const Y = new THREE.Vector3(0, 1, 0);
+const Y = new THREE.Vector3(0, 1, 0), _e = new THREE.Euler();
 const SIDES = ['L', 'R'];
 // punho em relação ao ombro, no espaço do tronco (x é multiplicado pelo lado)
 const ARMS = {
@@ -107,6 +107,7 @@ function begin(m, c, D) {
   m.fallFace = face;
   m.fallRoll = Math.atan2(m.fallX * face, m.fallZ * face);
   m.fallHands = null;
+  m.fallHead = null;
 }
 
 export function standUp(m, c) {
@@ -149,10 +150,13 @@ export function fallPose(m, dt, c) {
   if (wall) b.pel.position.z -= 0.16 * e;
   const sway = kneel * Math.sin(T * 5) * 0.05;
   const lean = 0.34 * pulse * back + (wall ? 0.2 * e : -0.2 * kneel - 0.25 * fold) + sway;
-  const nod = (D.h ? 0.75 : 0.3) * pulse * back + (wall ? -0.62 * e : -0.5 * kneel) + (face < 0 && !wall ? 0.25 : -0.12) * e;
-  m.square(smooth(T * 4), lean, nod);
-  b.head.rotation.y += (face < 0 ? 0.95 : 0.5) * e * s0 * (wall ? 0.5 : 1);
-  b.head.rotation.z += 0.24 * e * s0;
+  const nod = 0.22 * pulse * back + (wall ? -0.4 * e : -0.3 * kneel) + (face < 0 && !wall ? 0.15 : -0.1) * e;
+  if (!m.fallHead) m.fallHead = b.head.quaternion.clone();
+  m.square(smooth(T * 4), lean, 0);
+  // a cabeça acompanha o tronco e só gira o que um pescoço permite: a malha não estica
+  _e.set(clamp(nod, -0.4, 0.3), (face < 0 ? 0.5 : 0.32) * e * s0 * (wall ? 0.5 : 1), 0.1 * e * s0);
+  _q.setFromAxisAngle(_ax.set(1, 0, 0), lean).multiply(_q2.setFromEuler(_e));
+  b.head.quaternion.copy(m.fallHead).slerp(_q, smooth(T / 0.18));
 
   // braços: soltam a arma e acompanham a queda
   if (m.fists && m.grip === m.armed) { m.guard(dt, DEAD); } else {
@@ -372,14 +376,19 @@ export class DeathFx {
     const world = g.world, cut = D.b; // energia cauteriza: sem jatos
     if (gore === 'completo' && !cut) {
       const n = d.clone().negate();
-      this.spray(o, n, Math.round((D.h ? 7 : 16) * k), 2.2, 0.8, 0.045, 0.5, 0.95);
-      const out = o.clone().addScaledVector(d, D.h ? 0.18 : 0.26);
-      this.spray(out, d, Math.round((D.h ? 34 : 22) * k), 3 + D.p * 3, 0.9, 0.042, 0.7, 0.95);
-      for (let i = 0; i < Math.round((D.h ? 9 : 6) * k); i++) this.fx.soft.emit(out.x, out.y, out.z, d.x * rand(0.4, 2) + rand(-0.4, 0.4), d.y + rand(0, 0.7), d.z * rand(0.4, 2) + rand(-0.4, 0.4), rand(0.35, 0.7), rand(0.1, 0.2), 0.42, 0.03, 0.03, 0.4, 0.8, 2.5, 0.5);
-      // respingos na parede atrás e no chão
-      this.splatter(world, out, d, 3.6, D.h ? 0.95 : 0.8);
-      for (let i = 0; i < 2; i++) this.splatter(world, out, _v.copy(d).add(_w.set(rand(-0.45, 0.45), rand(-0.9, -0.2), rand(-0.45, 0.45))).normalize().clone(), 3, 0.5);
-      if (near) { stain(c, o, d, D.h ? 0.085 : 0.15); if (!D.h) stain(c, o, n, 0.12); }
+      if (D.h) { // cabeça: só no ponto atingido
+        this.spray(o, n, Math.round(14 * k), 1.3, 0.45, 0.03, 0.45, 0.95);
+        if (near) stain(c, o, d, 0.042);
+      } else {
+        this.spray(o, n, Math.round(16 * k), 2.2, 0.8, 0.045, 0.5, 0.95);
+        const out = o.clone().addScaledVector(d, 0.26);
+        this.spray(out, d, Math.round(22 * k), 3 + D.p * 3, 0.9, 0.042, 0.7, 0.95);
+        for (let i = 0; i < Math.round(6 * k); i++) this.fx.soft.emit(out.x, out.y, out.z, d.x * rand(0.4, 2) + rand(-0.4, 0.4), d.y + rand(0, 0.7), d.z * rand(0.4, 2) + rand(-0.4, 0.4), rand(0.35, 0.7), rand(0.1, 0.2), 0.42, 0.03, 0.03, 0.4, 0.8, 2.5, 0.5);
+        // respingos na parede atrás e no chão
+        this.splatter(world, out, d, 3.6, 0.8);
+        for (let i = 0; i < 2; i++) this.splatter(world, out, _v.copy(d).add(_w.set(rand(-0.45, 0.45), rand(-0.9, -0.2), rand(-0.45, 0.45))).normalize().clone(), 3, 0.5);
+        if (near) { stain(c, o, d, 0.15); stain(c, o, n, 0.12); }
+      }
     }
     // chegada ao chão (ou à parede): baque, poeira, metal da arma e poça
     const at = restAt(c, D, new THREE.Vector3());
@@ -387,7 +396,7 @@ export class DeathFx {
       for (let i = 0; i < Math.round(14 * k); i++) { const a = rand(0, 6.28); this.fx.soft.emit(at.x + Math.cos(a) * 0.35, at.y + 0.06, at.z + Math.sin(a) * 0.35, Math.cos(a) * rand(0.4, 1.3), rand(0.1, 0.5), Math.sin(a) * rand(0.4, 1.3), rand(0.5, 1), rand(0.1, 0.2), 0.6, 0.55, 0.47, 0.32, -0.1, 2.5, 0.45); }
       if (g.audio.bodyFall) g.audio.bodyFall(at, D.p);
     } });
-    if (gore !== 'completo' || cut) return;
+    if (gore !== 'completo' || cut || D.h) return;
     if (D.k === PAREDE) this.queue.push({ t: 0.2, f: () => {
       const h = world.raycast(c.pos.x, D.y + 1.05, c.pos.z, D.x, 0, D.z, 3);
       if (!h || Math.abs(h.ny) > 0.1) return;
@@ -397,7 +406,6 @@ export class DeathFx {
     } });
     this.queue.push({ t: landing(D) + (D.k === PAREDE ? 1 : 0.35), f: () => {
       const q = at.clone();
-      if (D.h && D.k !== PAREDE) { q.x += D.x * 0.45; q.z += D.z * 0.45; } // a poça se forma sob a cabeça
       const a = rand(0, 6.28);
       T1.set(Math.cos(a), 0, Math.sin(a)); T2.crossVectors(UP, T1).negate(); T2.crossVectors(UP, T1);
       const s = rand(1.05, 1.45) * (D.r ? 1.2 : 1), f = this.fit(world, q, UP, T1, T2, s, s);
@@ -418,6 +426,12 @@ function stain(c, hit, dir, r) {
   // do mundo para a pose de repouso daquele osso
   const inv = m.b[bone].matrixWorld.clone().invert(), at = m.rest[bone];
   const o = hit.clone().applyMatrix4(inv).add(at), d = dir.clone().transformDirection(inv);
+  if (bone === 'head') { // a área de acerto é maior que a cabeça: traz o ponto para cima dela
+    const mid = at.clone().add(_v.set(0, 0.13, 0)).sub(o);
+    mid.addScaledVector(d, -mid.dot(d));
+    const off = mid.length();
+    if (off > 0.055) o.addScaledVector(mid, (off - 0.055) / off);
+  }
   const p = new THREE.Vector3(), n = new THREE.Vector3(), on = REGION[bone], sources = [];
   let top = Infinity;
   for (const [hi, , arm] of m.lod) {
@@ -428,7 +442,7 @@ function stain(c, hit, dir, r) {
     for (let i = 0; i < A.position.count; i++) {
       p.fromBufferAttribute(A.position, i).sub(o);
       const t = p.dot(d);
-      if (t < -0.35 || t > 0.45 || p.lengthSq() - t * t > r * r || !bones[A.skinIndex.getX(i)]) continue; // o braço à frente não conta
+      if (t < -0.35 || t > 0.45 || p.lengthSq() - t * t > Math.max(r * r, 0.0036) || !bones[A.skinIndex.getX(i)]) continue; // o braço à frente não conta
       seen = true;
       if (t < top && p.lengthSq() - t * t < 0.0036 && n.fromBufferAttribute(A.normal, i).dot(d) < -0.2) top = t;
     }
@@ -442,16 +456,15 @@ function stain(c, hit, dir, r) {
     const out = { p: [], n: [], t: [], i: [], w: [] }, tri = ix ? ix.count : A.position.count;
     for (let i = 0; i < tri; i += 3) {
       const v = [0, 1, 2].map((q) => (ix ? ix.getX(i + q) : i + q));
-      let any = false, skip = false;
+      let skip = false;
       const uv = [];
       for (const q of v) {
         p.fromBufferAttribute(A.position, q).sub(center);
         const t = p.dot(d), x = p.dot(w) / (2 * r), y = p.dot(u) / (2 * r);
         if (t < -0.03 || t > 0.15 || !bones[A.skinIndex.getX(q)] || n.fromBufferAttribute(A.normal, q).dot(d) > 0.05) { skip = true; break; }
-        if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) any = true;
         uv.push(x + 0.5, y + 0.5);
       }
-      if (skip || !any) continue;
+      if (skip || Math.min(uv[0], uv[2], uv[4]) > 1 || Math.max(uv[0], uv[2], uv[4]) < 0 || Math.min(uv[1], uv[3], uv[5]) > 1 || Math.max(uv[1], uv[3], uv[5]) < 0) continue;
       out.t.push(...uv);
       for (const q of v) {
         n.fromBufferAttribute(A.normal, q); p.fromBufferAttribute(A.position, q).addScaledVector(n, 0.002);
