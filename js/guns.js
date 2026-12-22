@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mulberry32 } from './utils.js';
 import { buildRifle, RIFLE_TYPES } from './rifles.js';
 import { buildHeavy, HEAVY_TYPES } from './heavy.js';
+import { buildFists } from './manoplas.js';
 
 // ---------------------------------------------------------------- ambiente e materiais
 let ENV = null;
@@ -309,10 +310,11 @@ const P_DARK = 0x1c1e22;
 
 // ---------------------------------------------------------------- as armas
 /*
+ * light: versão leve, para os bots (só as manoplas têm duas).
  * Retorna { group, muzzle, muzzles?, mag, slide, pump, stock[], sightY }.
  * mag/slide/pump são grupos próprios (animados); stock some na mira de precisão.
  */
-export function buildGun(def) {
+export function buildGun(def, light = false) {
   const g = new THREE.Group();
   const md = def.model;
   const k = new Kit();
@@ -678,56 +680,9 @@ export function buildGun(def) {
       break;
     }
     // ============================================================ Manoplas Fulgor
-    case 'gauntlet': {
-      const body = mat('polymer', md.body);
-      const plate = mat('steel', 0x6d7686);
-      const dark = mat('gunmetal', 0x15171b);
-      const glow = mat('glow', md.accent);
-      out.muzzles = [];
-      out.glows = [];
-      for (const side of [-1, 1]) {
-        const x = side * 0.13;
-        const kk = new Kit();
-        // bracelete blindado, afunilando para o punho
-        kk.prof([[-0.23, -0.07], [-0.23, 0.012], [-0.2, 0.024], [0.0, 0.014], [0.04, 0.002], [0.04, -0.058], [0.0, -0.07]], 0.088, body, { b: 0.014, bs: 2, x });
-        // placas sobrepostas no dorso
-        kk.prof([[-0.215, 0.024], [-0.2, 0.036], [-0.12, 0.032], [-0.11, 0.02]], 0.07, plate, { b: 0.006, x });
-        kk.prof([[-0.125, 0.02], [-0.11, 0.032], [-0.03, 0.026], [-0.02, 0.014]], 0.064, plate, { b: 0.006, x });
-        kk.box(0.092, 0.012, 0.03, x, -0.03, -0.21, plate, { b: 0.003 }); // cinta
-        kk.box(0.092, 0.012, 0.022, x, -0.03, 0.01, plate, { b: 0.003 });
-        // dorso da mão, proteção dos nós e dedos articulados
-        kk.prof([[0.04, -0.056], [0.04, 0.0], [0.115, -0.006], [0.128, -0.02], [0.128, -0.05]], 0.082, body, { b: 0.01, bs: 2, x });
-        kk.prof([[0.06, 0.0], [0.075, 0.012], [0.12, 0.006], [0.128, -0.008]], 0.074, plate, { b: 0.005, x });
-        for (let f = 0; f < 4; f++) {
-          const fx = x - 0.028 + f * 0.0187;
-          kk.box(0.0165, 0.02, 0.04, fx, -0.03, 0.146, plate, { b: 0.004, rx: 0.5 });
-          kk.box(0.0155, 0.018, 0.034, fx, -0.052, 0.156, dark, { b: 0.004, rx: 1.35 });
-        }
-        kk.box(0.02, 0.022, 0.05, x - side * 0.048, -0.04, 0.09, plate, { b: 0.005, ry: side * 0.5 }); // polegar
-        // projetor de luz sobre o punho
-        kk.box(0.05, 0.016, 0.07, x, 0.03, 0.03, dark, { b: 0.004 });
-        kk.tube(0.021, -0.03, 0.12, 0.052, dark, { x, seg: 20 });
-        kk.tube(0.025, 0.12, 0.15, 0.052, plate, { x, r2: 0.028, seg: 20 });
-        kk.disc(0.0235, 0.1505, 0.052, mat('glow', md.accent, { power: 1.6 }), { x });
-        kk.disc(0.012, 0.1508, 0.052, mat('glow', 0xd8fbff, { power: 1.4 }), { x });
-        for (let i = 0; i < 3; i++) kk.tube(0.0232, 0.0 + i * 0.036, 0.008 + i * 0.036, 0.052, glow, { x, seg: 20 }); // bobinas
-        for (const fx of [-1, 1]) kk.box(0.003, 0.03, 0.09, x + fx * 0.026, 0.056, 0.045, plate, { b: 0.001 }); // aletas
-        // condutos de energia
-        kk.box(0.011, 0.005, 0.15, x, 0.0375, -0.12, glow, { b: 0.0015 });
-        kk.box(0.005, 0.03, 0.006, x + side * 0.0445, -0.03, -0.06, glow, { b: 0.0015 });
-        kk.box(0.005, 0.03, 0.006, x + side * 0.0445, -0.03, -0.14, glow, { b: 0.0015 });
-        kk.cylX(0.012, 0.09, x, -0.03, -0.1, dark, { seg: 14 });
-        const grp = kk.build();
-        g.add(grp);
-        const mz = new THREE.Object3D();
-        mz.position.set(x, 0.052, -0.17);
-        g.add(mz);
-        out.muzzles.push(mz);
-      }
-      out.muzzle = out.muzzles[1];
-      out.sightY = 0.0;
+    case 'gauntlet':
+      buildFists(out, g, md.accent, light); // modelo do Blender, ver manoplas.js
       break;
-    }
     default: {
       if (RIFLE_TYPES.has(md.type)) { buildRifle(md, k, out, sub, { gunmetal, steelDark, polyDark, rubber, bore }); break; }
       if (HEAVY_TYPES.has(md.type)) { buildHeavy(md, k, out, sub, { gunmetal, steelDark, polyDark, rubber, bore }); break; }

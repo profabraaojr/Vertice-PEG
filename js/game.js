@@ -573,7 +573,7 @@ export class Game {
       ? _m.copy(_o).addScaledVector(_base, 0.45).addScaledVector(_r, 0.16 * side).addScaledVector(_u, -0.17)
       : _m.copy(_o).addScaledVector(_base, 0.6).addScaledVector(_r, 0.13 * hipK).addScaledVector(_u, -0.1 * hipK - 0.03);
     // jogador local: parte do ponto da tela onde está a boca do cano da arma em primeira pessoa
-    if (p.isPlayer && def.model.type !== 'gauntlet' && this.viewmodel.muzzleNDC(_ndc)) {
+    if (p.isPlayer && this.viewmodel.muzzleNDC(_ndc)) {
       _ndc.z = 0.5;
       _ndc.unproject(this.camera).sub(this.camera.position).normalize();
       muzzle = _m.copy(this.camera.position).addScaledVector(_ndc, 0.6);

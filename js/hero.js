@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { buildGun } from './guns.js';
 import { camoTexture, lookColors, defaultLook } from './profiles.js';
 import { damp, lerp } from './utils.js';
+import { placeFist, chargePose } from './manoplas.js';
 import { reloadPose, newReload, moveParts, bodyHands, GESTURES } from './arms.js';
 
 const SRC = {
@@ -233,6 +234,11 @@ const rifle = (dy = 0, dz = 0) => ({
   low: { ...LOW, pos: [0.075, -0.2, 0.13 + dz * 0.5] },
 });
 const NONE = [0, 0, 0];
+const ELBOW = { L: new THREE.Vector3(-0.35, -1, 0.1), R: new THREE.Vector3(0.45, -1, 0.1) }; // na guarda, cotovelos baixos
+const GUARD = { // manoplas: guarda de boxe, punhos baixos ao patrulhar e a batida da recarga (mão direita)
+  up: [[0.115, 1.40, -0.41], [0.13, 1.42, -0.47]], low: [[0.20, 1.17, -0.30], [0.20, 1.19, -0.33]],
+  jab: [0.055, 1.435, -0.60], clash: [0.150, 1.31, -0.33],
+};
 const side = { up: { pos: [-0.01, 0.012, 0], rot: NONE, head: [0, -0.012, -0.01], tilt: [-0.05, 0, -0.03] }, low: { pos: [-0.01, -0.2, 0.13], rot: [-0.72, 0.12, 0], head: NONE, tilt: NONE } };
 const hipUp = { pos: [0.05, -0.33, 0.17], rot: [0.02, 0.04, 0], head: NONE, tilt: [0.02, 0, 0] };
 const HOLD = {
@@ -332,12 +338,15 @@ export class HeroModel {
     const g = this.gunPos[k];
     if (g) this.gunHolder.position.set(g[0], g[1] - 1.42, g[2] + 0.03);
     this.gunHolder.visible = !!g;
+    if (this.fists) this.gun.group.visible = k === this.armed;
+    if (this.b) for (const s of ['L', 'R']) for (const n of ['fa', 'ha']) this.b[n + s].scale.setScalar(this.fists && k === this.armed ? (n === 'fa' ? 0.66 : 0.25) : 1);
     this.showParts();
   }
 
   showParts() {
-    for (const [hi, lo, arm] of this.lod) {
-      const on = !arm || arm === this.grip;
+    const fists = this.fists && this.grip === this.armed; // as manoplas tomam o lugar das luvas
+    for (const [hi, lo, arm, glove] of this.lod) {
+      const on = (!arm || arm === this.grip) && !(glove && fists);
       hi.visible = on && !(lo && this.far);
       if (lo) lo.visible = on && this.far;
     }
@@ -377,7 +386,7 @@ export class HeroModel {
       this.lod.push(p);
       return p;
     };
-    const part = (file, name, m, arm) => pair(file.geo[name], file.geo[`${name}~`], m, arm);
+    const part = (file, name, m, arm) => { const p = pair(file.geo[name], file.geo[`${name}~`], m, arm); p[3] = name.startsWith('luvas'); return p; };
     const { look, style } = this;
     const c = lookColors(look);
     const st = style || {};
@@ -450,16 +459,16 @@ export class HeroModel {
   setWeapon(def) {
     if (this.gunDef === def) return;
     this.gunDef = def;
-    if (this.gun) this.gunHolder.remove(this.gun.group);
-    this.gun = buildGun(def);
+    if (this.gun) this.gun.group.removeFromParent();
+    this.gun = buildGun(def, true);
+    this.fists = def.model.type === 'gauntlet';
     const t = def.model.type;
     const blade = t === 'katana' || t === 'nodachi';
     this.gun.group.rotation.set(blade ? 0.9 : 0, 0, 0);
-    if (t === 'gauntlet') this.gun.group.position.set(-0.055, 0, 0.1);
     this.gun.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    this.gunHolder.add(this.gun.group);
+    (this.fists ? this.body : this.gunHolder).add(this.gun.group);
     this.fit = GESTURES[t] ? bodyHands(t) : null;
-    this.armed = blade || t === 'gauntlet' || def.slot === 'secondary' ? 'p' : 'r';
+    this.armed = this.fists ? 'r' : blade || def.slot === 'secondary' ? 'p' : 'r';
     if (this.gunPos[this.grip]) this.setGrip(this.armed);
   }
 
@@ -560,6 +569,7 @@ export class HeroModel {
 
   // Arma e braços: a arma sobe ao ombro ou descansa no peito, e os braços a acompanham.
   holdGun(dt, c, grip) {
+    if (this.fists && grip === this.armed) { this.guard(dt, c); return; }
     const b = this.b, g = this.gunPos[grip], type = this.gunDef && this.gunDef.model.type, h = grip === this.armed && type ? HOLD[type] : null;
     const w = c.weapon, rel = this.rel || (this.rel = newReload());
     this.gunHolder.position.set(g[0], g[1] - 1.42, g[2] + 0.03);
@@ -606,8 +616,36 @@ export class HeroModel {
     }
   }
 
+  // Manoplas: cada punho tem o seu alvo; o antebraço de metal segue do punho ao cotovelo.
+  guard(dt, c) {
+    const b = this.b, w = c.weapon, rest = this.armRest[this.armed];
+    const busy = c.lowReady === undefined ? c.state !== 'roam' : !c.lowReady;
+    const R = chargePose(w && w.reloading ? w.reloadProgress : 0);
+    this.raise = damp(this.raise === undefined ? 1 : this.raise, busy ? 1 : 0, busy ? 13 : 5, dt || 0);
+    const since = w && w.sinceShot != null ? w.sinceShot : 9;
+    if (since < (this.lastShot ?? 9)) { this.hand = this.hand ? 0 : 1; this.jabs = this.jabs || [9, 9]; this.jabs[this.hand] = 0; this.gun.muzzle = this.gun.muzzles[this.hand]; }
+    this.lastShot = since;
+    const k = this.raise;
+    b.aim.updateMatrix();
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 'R' : 'L', x = i ? 1 : -1;
+      const t = this.jabs ? (this.jabs[i] += dt || 0) : 9;
+      const j = (t < 0.04 ? t / 0.04 : Math.exp(-(t - 0.04) * 11)) * (1 - R.join) * k;
+      _v.set(...GUARD.low[1 - i]).lerp(_a.set(...GUARD.up[1 - i]), k).lerp(_a.set(...GUARD.jab), j).lerp(_a.set(...GUARD.clash), R.join);
+      _v.x = (_v.x + R.gap) * x;
+      _v.z += Math.sin(this.phase + i * Math.PI) * 0.05 * this.move * (1 - k);
+      _m2.copy(b.aim.matrix).multiply(_m.makeTranslation(_v.x, _v.y - 1.42, _v.z + 0.03)).multiply(_inv.makeTranslation(-rest[`ha${s}`].x, -rest[`ha${s}`].y, -rest[`ha${s}`].z));
+      this.armTo(s, rest, _m2, _n.copy(ELBOW[s]).lerp(_h.set(x, 0.05, 0.25), R.join)); // na batida, cotovelos abertos
+      _a.copy(_el).sub(_wr);
+      b[`ha${s}`].position.copy(_wr).addScaledVector(_a, 0.6); // o punho de tecido se recolhe dentro do metal
+      placeFist(this.gun.sides[i].matrix, _wr, _a, _d.set(-0.25 * x + 0.35 * x * R.join, 1, 0.45 * R.join - 0.15), x, 1.06);
+      this.gun.sides[i].matrixWorldNeedsUpdate = true;
+      this.gun.glow(i, Math.max(0.7 + 1.4 * j, R.join * (0.25 + 2.2 * R.charge + 2.4 * R.hit)));
+    }
+  }
+
   // Liga o ombro (no tronco) à mão (na arma), dobrando o cotovelo.
-  armTo(s, rest, hand) {
+  armTo(s, rest, hand, pole = POLE[s]) {
     const b = this.b, R = this.rest, ua = `ua${s}`, fa = `fa${s}`, ha = `ha${s}`;
     _sh.copy(rest[ua]).sub(R.upp).applyQuaternion(b.upp.quaternion).add(b.upp.position);
     _wr.copy(rest[ha]).applyMatrix4(hand);
@@ -617,7 +655,7 @@ export class HeroModel {
     _d.normalize();
     if (far) _wr.copy(_sh).addScaledVector(_d, L); // fora de alcance: a mão para onde o braço chega
     const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
-    _p.copy(POLE[s]).addScaledVector(_d, -POLE[s].dot(_d)).normalize();
+    _p.copy(pole).addScaledVector(_d, -pole.dot(_d)).normalize();
     _el.copy(_sh).addScaledVector(_d, x).addScaledVector(_p, h);
     b[ua].position.copy(_sh);
     b[ua].quaternion.setFromUnitVectors(_h.copy(rest[fa]).sub(rest[ua]).normalize(), _a.copy(_el).sub(_sh).normalize());

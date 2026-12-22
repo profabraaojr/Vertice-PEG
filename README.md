@@ -295,7 +295,7 @@ Limites conhecidos: como o jogo roda no navegador, quem altera o próprio jogo a
 
 **Mãos em primeira pessoa.** As mãos usam luvas táticas montadas por código: cada dedo tem três falanges que afinam da base à ponta, levemente achatadas, com saliência e vinco nas articulações, protetores de borracha nos nós e pontas reforçadas; a palma tem o volume das bases do polegar e do mínimo, e o dorso é abaulado. O tecido tem trama fina, costuras, vincos de dobra e um brilho rasante que contorna os dedos. Os dedos se fecham junta por junta até encostar na arma (punho, guarda-mão, cabo ou barra de apoio), então a pegada se adapta a cada modelo.
 
-**Manoplas e katanas.** As Manoplas Fulgor são um par de luvas de energia que disparam feixes de luz alternando as mãos; o feixe não perde força com a distância, atravessa até três combatentes em linha (as paredes o detêm) e as células se recarregam com R. As espadas ocupam um terceiro espaço (tecla 3): o botão esquerdo corta em sequência, o direito desfere um golpe pesado, e um golpe pelas costas causa o dobro de dano. A Katana Kaze é leve e rápida; a Nodachi Raijin tem mais alcance e dano, com golpes mais lentos. Parte dos bots tem perfil de espadachim e avança com a lâmina.
+**Manoplas e katanas.** As Manoplas Fulgor são um par de punhos de armadura, modelados no Blender, que disparam feixes de luz em golpes alternados; o feixe não perde força com a distância, atravessa até três combatentes em linha (as paredes o detêm) e as células se recarregam com R, batendo um punho no outro. As espadas ocupam um terceiro espaço (tecla 3): o botão esquerdo corta em sequência, o direito desfere um golpe pesado, e um golpe pelas costas causa o dobro de dano. A Katana Kaze é leve e rápida; a Nodachi Raijin tem mais alcance e dano, com golpes mais lentos. Parte dos bots tem perfil de espadachim e avança com a lâmina.
 
 **Jogabilidade.** Física de colisão por caixas alinhadas, subida em obstáculos baixos, agachamento com verificação de teto, corrida, passos audíveis, recuo que volta sozinho e pode ser compensado com o mouse, disparos instantâneos (hitscan) com caixas de acerto para cabeça, tronco e pernas, proteção breve ao renascer e câmera de morte. No modo por equipes, o jogador eliminado acompanha um colega.
 
@@ -332,6 +332,7 @@ js/ranking.js       pontos, níveis e ranking TOP 100 (Supabase)
 supabase/ranking.sql tabela e funções do ranking (executar no painel do Supabase)
 js/preview.js       prévia 3D das armas no arsenal
 js/hero.js          personagens com corpo humano (malhas do Blender, poses, rostos, versão leve para longe)
+js/manoplas.js      Manoplas Fulgor: modelo (assets/manoplas.*), poses de quem joga e batida da recarga
 js/arms.js          braços em primeira pessoa (luvas do Blender, manga que dobra) e gestos de cada arma (tabela GESTURES), usados também pelos bots
 js/models.js        ponto de entrada dos personagens e das armas
 js/profiles.js      perfil do jogador (apelido, validação, aparência) e camuflagens

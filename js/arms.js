@@ -229,7 +229,7 @@ function parse(buf) {
 const RINGS = 46, SEG = 26, UPPER = 0.29, FORE = 0.255;
 const _d = V(), _a = V(), _b = V(), _n = V(), _t = V(), _u = V(), _w = V(), _c = V(), _o = V();
 
-class Sleeve {
+export class Sleeve {
   constructor(material, seed) {
     const rnd = mulberry32(seed);
     const n = (RINGS + 1) * (SEG + 1);
@@ -257,8 +257,8 @@ class Sleeve {
     this.pts = Array.from({ length: RINGS + 1 }, () => V());
   }
 
-  // punho, direção de saída da luva, ombro e lado para onde o cotovelo abre
-  update(wrist, cuff, shoulder, pole) {
+  // punho, direção de saída da luva, ombro e lado para onde o cotovelo abre (ou o cotovelo pronto)
+  update(wrist, cuff, shoulder, pole, at = null) {
     _d.copy(shoulder).sub(wrist);
     const L = Math.min(_d.length(), (UPPER + FORE) * 0.995);
     _d.normalize();
@@ -266,6 +266,7 @@ class Sleeve {
     const h = Math.sqrt(Math.max(0, FORE * FORE - x * x));
     _n.copy(pole).addScaledVector(_d, -pole.dot(_d)).normalize();
     const elbow = _a.copy(wrist).addScaledVector(_d, x).addScaledVector(_n, h);
+    if (at) elbow.copy(at);
     // linha central: sai na direção da luva e faz a curva do cotovelo
     const c1 = _b.copy(wrist).addScaledVector(cuff, 0.09);
     for (let i = 0; i <= RINGS; i++) {

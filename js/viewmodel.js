@@ -4,13 +4,14 @@ import { buildGun, Kit, gunMat, gunEnvironment } from './guns.js';
 import { damp, lerp, clamp } from './utils.js';
 import { muzzleFlash } from './textures.js';
 import { camoTexture } from './profiles.js';
-import { Arms, loadGloves, reloadPose, newReload, moveParts } from './arms.js';
+import { Arms, Sleeve, loadGloves, reloadPose, newReload, moveParts } from './arms.js';
+import { FistArms } from './manoplas.js';
 import { buildHand, handMaterials, mirrorX, sdBox, sdTiltBox, sdUnion } from './hands.js';
 
 const HIP = {
   pistol: [0.08, -0.1, -0.4], revolver: [0.08, -0.1, -0.42], smg: [0.11, -0.17, -0.36],
   ar: [0.11, -0.17, -0.35], ar2: [0.11, -0.175, -0.35], sniper: [0.11, -0.18, -0.35], shotgun: [0.11, -0.17, -0.35],
-  katana: [0.17, -0.17, -0.44], nodachi: [0.18, -0.19, -0.46], gauntlet: [0, -0.23, -0.46],
+  katana: [0.17, -0.17, -0.44], nodachi: [0.18, -0.19, -0.46], gauntlet: [0, 0, 0],
   m82: [0.115, -0.19, -0.36], svd: [0.11, -0.175, -0.35], spectre: [0.11, -0.18, -0.35], lr50: [0.115, -0.195, -0.37],
   minigun: [0.12, -0.2, -0.36], launcher: [0.13, -0.16, -0.3],
 };
@@ -34,6 +35,7 @@ const RIG = {
   launcher: rig([0.15, -0.16, -0.14], -0.42, [0.085, -0.17, -0.18], -0.46, -0.03),
   pistol: rig([0.08, -0.085, -0.3], -0.4, [0.045, -0.1, -0.33], -0.42, -0.04, 52, 68),
   revolver: rig([0.08, -0.095, -0.31], -0.42, [0.045, -0.11, -0.34], -0.44, -0.04, 52, 68),
+  gauntlet: rig([0, 0, 0], 0, [0, 0, 0], 0, 0), // cada mão tem pose própria (manoplas.js)
 };
 const pistolGrip = (t) => t === 'pistol' || t === 'revolver';
 const CONVERGE = 9; // distância (m) em que a linha do cano encontra o centro da tela
@@ -216,16 +218,6 @@ GRIPS.nodachi = () => GRIPS.blade('nodachi');
 function buildHands(type, gun) {
   const sleeve = SLEEVE || gunMat('polymer', 0x414636);
   const mats = handMaterials(gunEnvironment());
-  if (type === 'gauntlet') {
-    // as manoplas cobrem as mãos: só antebraços e punhos
-    const cuff = gunMat('polymer', 0x23261f);
-    const k = new Kit();
-    for (const sx of [-1, 1]) {
-      k.box(0.086, 0.086, 0.3, sx * 0.13, -0.034, -0.37, sleeve, { rx: 0.1, b: 0.02 });
-      k.box(0.092, 0.092, 0.03, sx * 0.13, -0.03, -0.235, cuff, { b: 0.01 });
-    }
-    return { main: k.build(), onPump: null };
-  }
   const main = new THREE.Group();
   let onPump = null;
   for (const h of GRIPS[type]()) {
@@ -317,7 +309,7 @@ export class ViewModel {
     for (const [id, e] of this.models) if (which(e)) {
       if (e === this.current) redo = true;
       e.holder.removeFromParent();
-      if (e.arms) e.arms.sleeves.removeFromParent();
+      if (e.sleeves) e.sleeves.sleeves.removeFromParent();
       this.models.delete(id);
     }
     if (redo) { this.current = null; this.setWeapon(this.def, false); }
@@ -339,7 +331,7 @@ export class ViewModel {
     if (!g) return;
     c.hip = g.l.hip.map((v, i) => lerp(v, g.p.hip[i], this.tall));
     c.ads = lerp(g.l.ads, g.p.ads, this.tall);
-    c.aim = aimAt(c.hip, c.gun.muzzle.position.y, c.gun.muzzle.position.z, CONVERGE);
+    if (!c.fists) c.aim = aimAt(c.hip, c.gun.muzzle.position.y, c.gun.muzzle.position.z, CONVERGE);
   }
 
   // Intensidade geral da luz sobre a arma (mapas escuros usam valores menores).
@@ -362,10 +354,17 @@ export class ViewModel {
     const pistol = t === 'pistol' || t === 'revolver';
     const blade = t === 'katana' || t === 'nodachi';
     const rig = this.gloves && RIG[t];
-    let arms = null;
-    if (rig) {
-      arms = new Arms(this.gloves, SLEEVE ? SLEEVE.clone() : new THREE.MeshStandardMaterial({ map: camoTexture('mata'), roughness: 0.95 }), t);
-      if (arms.cloth.map) arms.cloth.color.setScalar(0.55);
+    let arms = null, fists = null;
+    const sleeveCloth = () => {
+      const m = SLEEVE ? SLEEVE.clone() : new THREE.MeshStandardMaterial({ map: camoTexture('mata'), roughness: 0.95 });
+      if (m.map) m.color.setScalar(0.55);
+      return m;
+    };
+    if (t === 'gauntlet') {
+      const m = sleeveCloth();
+      fists = new FistArms(gun, [new Sleeve(m, 11), new Sleeve(m, 23)], m);
+    } else if (rig) {
+      arms = new Arms(this.gloves, sleeveCloth(), t);
       // de lado e de perto, o metal espelhado ficaria preto: acabamento mais fosco só nesta visão
       const soft = new Map();
       gun.group.traverse((o) => {
@@ -380,26 +379,26 @@ export class ViewModel {
       holder.add(arms.hand.e, arms.hand.d);
     } else holder.add(buildHands(t, gun).main);
     if (pistol && !rig) holder.scale.setScalar(1.3);
-    if (t === 'gauntlet' || blade) holder.scale.setScalar(0.85);
+    if (blade) holder.scale.setScalar(0.85);
     holder.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     const hip = HIP[t] || HIP.ar;
     const sc = holder.scale.y;
     const aim = blade || t === 'gauntlet' ? [0, 0] : aimAt(hip, gun.muzzle.position.y * sc, gun.muzzle.position.z * sc, CONVERGE);
-    const entry = { type: t, rig, arms, holder, gun, hip, aim, roll: rig ? rig.roll : HIP_ROLL[t] || 0, ads: pistol ? -0.46 : t === 'smg' ? -0.5 : t === 'gauntlet' ? -0.36 : -0.6 };
+    const entry = { type: t, rig, arms, holder, gun, hip, aim, roll: rig ? rig.roll : HIP_ROLL[t] || 0, ads: pistol ? -0.46 : t === 'smg' ? -0.5 : -0.6, fists, sleeves: arms || fists };
     this.models.set(def.id, entry);
     return entry;
   }
 
   setWeapon(def, animate = true) {
-    if (this.current) { this.pivot.remove(this.current.holder); if (this.current.arms) this.current.arms.sleeves.removeFromParent(); }
+    if (this.current) { this.pivot.remove(this.current.holder); if (this.current.sleeves) this.current.sleeves.sleeves.removeFromParent(); }
     this.def = def;
     this.current = this.modelFor(def);
     this.pivot.add(this.current.holder);
-    if (this.current.arms) this.root.add(this.current.arms.sleeves);
+    if (this.current.sleeves) this.root.add(this.current.sleeves.sleeves);
     this.frame();
     this.current.gun.muzzle.add(this.flash);
     const beam = !!def.beam;
-    this.flash.material.color.setHex(beam ? 0x8ff6ff : 0xffd9a0);
+    if (beam) this.flash.material.color.setRGB(0.05, 0.7, 6); else this.flash.material.color.setHex(0xffd9a0); // o clarão é laranja: o azul forte o corrige
     this.flashLight.color.setHex(beam ? 0x5fe8ff : 0xffb060);
     this.muzzleIdx = 1;
     this.meleeT = 1;
@@ -413,8 +412,10 @@ export class ViewModel {
   // exatamente de onde o jogador vê o cano.
   muzzleNDC(out) {
     if (!this.current || !this.root.visible) return null;
-    this.current.gun.muzzle.updateWorldMatrix(true, false);
-    return this.current.gun.muzzle.getWorldPosition(out).project(this.camera);
+    const { gun } = this.current;
+    const mz = gun.muzzles ? gun.muzzles[1 - this.muzzleIdx] : gun.muzzle; // manoplas: a mão da vez
+    mz.updateWorldMatrix(true, false);
+    return mz.getWorldPosition(out).project(this.camera);
   }
 
   // Golpe de espada: alterna a direção dos cortes leves.
@@ -441,9 +442,10 @@ export class ViewModel {
     if (mz) {
       this.muzzleIdx = 1 - this.muzzleIdx;
       mz[this.muzzleIdx].add(this.flash);
-      this.kickSide += (this.muzzleIdx ? -1 : 1) * 0.015;
+      this.kickSide += (this.muzzleIdx ? -1 : 1) * 0.006;
+      this.current.fists.punch(this.muzzleIdx);
     }
-    const k = clamp(d.recoil / 2, 0.35, 2.2) * strength;
+    const k = mz ? 0.08 : clamp(d.recoil / 2, 0.35, 2.2) * strength;
     this.kickZ += 0.028 * k;
     this.kickRot += 0.05 * k;
     this.kickSide += (Math.random() - 0.5) * 0.02 * k;
@@ -506,8 +508,9 @@ export class ViewModel {
     ry += this.kickSide;
     if (s.crouch) { py -= 0.01 * (1 - a); rz += 0.04 * (1 - a); }
 
-    // corrida
-    const sp = s.sprintBlend || 0;
+    // corrida (as manoplas têm a sua)
+    const { fists } = this.current;
+    const sp = fists ? 0 : s.sprintBlend || 0;
     px += 0.03 * sp; py -= (this.current.rig ? -0.035 : 0.04) * sp;
     rx -= 0.25 * sp; ry += 0.55 * sp; rz += 0.15 * sp;
 
@@ -528,6 +531,8 @@ export class ViewModel {
       const g = R.bolt * (1 - a);
       pz -= 0.2 * g; py += 0.03 * g; px -= 0.05 * g; rz += 0.38 * g; rx += 0.1 * g; ry -= 0.05 * g;
       moveParts(gun, type, R, s.reload != null);
+    } else if (fists) {
+      if (s.reload != null) this.inspectT = 1;
     } else if (s.reload !== null && s.reload !== undefined) {
       this.inspectT = 1;
       const p = s.reload;
@@ -612,6 +617,10 @@ export class ViewModel {
 
     this.pivot.position.set(px, py, pz);
     this.pivot.rotation.set(rx, ry, rz);
+    if (fists) {
+      this.pivot.updateMatrix();
+      fists.update(dt, this.pivot.matrix, s, this.tall);
+    }
     if (arms) {
       // os ombros ficam no corpo: não acompanham o balanço da arma; na mira, abrem e descem
       const t = this.tall;

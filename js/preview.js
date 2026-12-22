@@ -38,6 +38,8 @@ export class WeaponPreview {
     wrap.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     const entry = { wrap, size };
     this.models.set(def.id, entry);
+    // modelo que chega depois: refaz a medida e o desenho
+    if (gun.ready) gun.ready.then(() => { this.models.delete(def.id); if (this.current === entry) { this.pivot.remove(wrap); this.current = null; } if (this.onReady) this.onReady(); });
     return entry;
   }
 
