@@ -332,7 +332,7 @@ js/ranking.js       pontos, níveis e ranking TOP 100 (Supabase)
 supabase/ranking.sql tabela e funções do ranking (executar no painel do Supabase)
 js/preview.js       prévia 3D das armas no arsenal
 js/hero.js          personagens com corpo humano (malhas do Blender, poses, rostos, versão leve para longe)
-js/arms.js          braços em primeira pessoa (luvas do Blender, manga que dobra) e gesto de recarga; por ora, só o Tempest AR-K
+js/arms.js          braços em primeira pessoa (luvas do Blender, manga que dobra) e gestos de cada arma (tabela GESTURES), usados também pelos bots
 js/models.js        ponto de entrada dos personagens e das armas
 js/profiles.js      perfil do jogador (apelido, validação, aparência) e camuflagens
 js/touch.js         controles de toque (joystick, mira por arraste, botões) a partir do layout ativo

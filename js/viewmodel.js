@@ -30,7 +30,7 @@ const RIG = {
   spectre: rig([0.145, -0.175, -0.18], -0.52, [0.075, -0.18, -0.23], -0.56),
   lr50: rig([0.155, -0.2, -0.2], -0.58, [0.085, -0.205, -0.26], -0.62),
   shotgun: rig([0.135, -0.135, -0.15], -0.5, [0.07, -0.145, -0.2], -0.54),
-  minigun: rig([0.15, -0.22, -0.2], -0.5, [0.085, -0.24, -0.26], -0.54, -0.03),
+  minigun: rig([0.17, -0.12, -0.24], -0.24, [0.12, -0.14, -0.3], -0.3, 0),
   launcher: rig([0.15, -0.16, -0.14], -0.42, [0.085, -0.17, -0.18], -0.46, -0.03),
   pistol: rig([0.08, -0.085, -0.3], -0.4, [0.045, -0.1, -0.33], -0.42, -0.04, 52, 68),
   revolver: rig([0.08, -0.095, -0.31], -0.42, [0.045, -0.11, -0.34], -0.44, -0.04, 52, 68),
@@ -489,7 +489,7 @@ export class ViewModel {
 
     const hip = this.current.hip;
     const adsPos = [-(gun.sightX || 0) * this.current.holder.scale.x, -gun.sightY * this.current.holder.scale.y, this.current.ads];
-    const a = s.ads;
+    const a = type === 'minigun' && this.current.rig ? s.ads * 0.12 : s.ads; // presa ao quadril: não sobe ao rosto
     let px = lerp(hip[0], adsPos[0], a);
     let py = lerp(hip[1], adsPos[1], a);
     let pz = lerp(hip[2], adsPos[2], a);
@@ -521,8 +521,8 @@ export class ViewModel {
       const d = 1 - this.tall; // deitada, a arma sobe mais para o carregador aparecer
       rz -= 0.42 * k; rx += (0.10 + 0.12 * d) * k + 0.05 * R.knock; ry += 0.2 * k; py += (0.035 + 0.055 * d) * k + 0.012 * R.knock; px -= (0.03 + 0.02 * d) * k; pz -= 0.03 * d * k;
       if (pistolGrip(type)) { rz += 0.2 * k; py += 0.035 * k; px -= 0.02 * k; pz -= 0.05 * k; }
-      if (type === 'launcher') { rz += 0.3 * k; ry += 0.55 * k; rx -= 0.16 * k; px += 0.07 * k; pz -= 0.2 * k; py -= 0.02 * k; }
-      if (type === 'minigun') { rz += 0.32 * k; ry -= 0.1 * k; rx -= 0.1 * k; px += 0.05 * k; pz -= 0.16 * k; py += 0.03 * k; }
+      if (type === 'launcher') { rz += 0.3 * k; const v = this.tall; ry += (0.8 - 0.2 * v) * k; rx -= 0.16 * k; px += (0.12 + 0.13 * v) * k; pz -= (0.2 + 0.3 * v) * k; py -= 0.02 * k; }
+      if (type === 'minigun') { rz += 0.36 * k; ry -= 0.1 * k; rx -= 0.1 * k; px -= 0.09 * k; pz -= 0.24 * k; py -= 0.03 * k; }
       if (type === 'shotgun') { rx += 0.12 * k; }
       // ao puxar o ferrolho, a arma avança e gira para a mão aparecer
       const g = R.bolt * (1 - a);
@@ -617,6 +617,8 @@ export class ViewModel {
       const t = this.tall;
       arms.shoulder.e.set(lerp(-0.17, -0.1, t) - 0.08 * a, -0.36 - 0.16 * a, 0.1);
       arms.shoulder.d.set(lerp(0.27, 0.2, t) + 0.05 * a, -0.36 - 0.14 * a, 0.16);
+      // na minigun, o cotovelo esquerdo abre para o lado, na altura da alça
+      if (type === 'minigun') arms.shoulder.e.set(lerp(-0.42, -0.36, t), -0.3, -0.12);
       this.pivot.updateMatrix();
       this.current.holder.updateMatrix();
       arms.update(this.toCam.multiplyMatrices(this.pivot.matrix, this.current.holder.matrix), R.hand, R.right);

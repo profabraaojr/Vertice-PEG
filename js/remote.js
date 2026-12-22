@@ -35,6 +35,14 @@ export class Proxy extends Combatant {
     }
   }
 
+  // Postura recebida: 0 = arma baixa (bot patrulhando), 1 = pronta, 2 = recarregando.
+  applyPosture(st, shots) {
+    this.lowReady = st === 0;
+    if (st === 2 && !this.netReload) this.netReloadT = 0;
+    this.netReload = st === 2;
+    if (shots !== undefined && shots !== this.netShots) { if (this.netShots !== undefined) this.netSince = 0; this.netShots = shots; }
+  }
+
   // Etiqueta com o nome sobre a cabeça (só para jogadores humanos).
   addNameTag(name, color = '#ffffff') {
     const c = document.createElement('canvas');
@@ -58,7 +66,8 @@ export class Proxy extends Combatant {
   }
 
   get weapon() {
-    return { def: this.netWeapon, spread: () => 0, update() {}, mag: 1, reserve: 1, reloading: false, infinite: true };
+    return { def: this.netWeapon, spread: () => 0, update() {}, mag: 1, reserve: 1, infinite: true,
+      reloading: !!this.netReload, reloadProgress: this.netReload ? Math.min(0.999, this.netReloadT / (this.netWeapon.reload || 1)) : 0, sinceShot: this.netSince ?? 10 };
   }
 
   spawnAt(x, z, yaw) {
@@ -86,6 +95,8 @@ export class Proxy extends Combatant {
       this.yaw += angleDiff(this.yaw, this.targetYaw) * k;
       this.pitch = lerp(this.pitch, this.targetPitch, k);
     }
+    if (this.netReload) this.netReloadT += dt;
+    this.netSince = (this.netSince ?? 10) + dt;
     this.model.setWeapon(this.netWeapon);
     this.model.update(dt, this);
     if (this.nameTag) this.nameTag.visible = this.alive;

@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { buildGun } from './guns.js';
 import { camoTexture, lookColors, defaultLook } from './profiles.js';
 import { damp, lerp } from './utils.js';
-import { reloadPose, newReload } from './arms.js';
+import { reloadPose, newReload, moveParts, bodyHands, GESTURES } from './arms.js';
 
 const SRC = {
   corpo: 'assets/corpo.bin', civis: 'assets/civis.bin', rostos: 'assets/rostos.bin', kit: 'assets/equipamentos.bin',
@@ -224,13 +224,25 @@ const _n = new THREE.Vector3();
 const SQUARE = { upp: 0.663, pel: 0.314 }; // desfaz a postura de tiro: peito e quadril de frente
 const CRIM = [0x3a3c41, 0x3d3a34, 0x2f3947]; // moletons da Crakem
 
-// Pegada natural, por tipo de arma (por enquanto, só o Tempest AR-K). Deslocamentos em relação à
-// pose modelada: `up` = arma no ombro com o rosto na coronha; `low` = arma cruzada diante do peito.
+// Pegada natural, por tipo de arma. Deslocamentos em relação à pose modelada: `up` = pronta para
+// atirar (fuzis no ombro com o rosto na coronha); `low` = arma cruzada diante do peito ao patrulhar.
+const LOW = { pos: [0.075, -0.2, 0.13], rot: [-0.62, 0.72, 0.22], head: [0, 0, 0.01], tilt: [0, 0, 0.1] };
+// dy: altura da linha de mira; dz: coronha mais longa pede a arma mais à frente
+const rifle = (dy = 0, dz = 0) => ({
+  up: { pos: [-0.012, 0.028 + dy, 0.035 + dz], rot: [0, 0, 0.06], head: [0.018, -0.03, -0.03], tilt: [-0.1, 0.02, -0.16] },
+  low: { ...LOW, pos: [0.075, -0.2, 0.13 + dz * 0.5] },
+});
+const NONE = [0, 0, 0];
+const side = { up: { pos: [-0.01, 0.012, 0], rot: NONE, head: [0, -0.012, -0.01], tilt: [-0.05, 0, -0.03] }, low: { pos: [-0.01, -0.2, 0.13], rot: [-0.72, 0.12, 0], head: NONE, tilt: NONE } };
+const hipUp = { pos: [0.05, -0.33, 0.17], rot: [0.02, 0.04, 0], head: NONE, tilt: [0.02, 0, 0] };
 const HOLD = {
-  ar: {
-    up: { pos: [-0.012, 0.028, 0.035], rot: [0, 0, 0.06], head: [0.018, -0.03, -0.03], tilt: [-0.1, 0.02, -0.16] },
-    low: { pos: [0.075, -0.2, 0.13], rot: [-0.62, 0.72, 0.22], head: [0, 0, 0.01], tilt: [0, 0, 0.1] },
-  },
+  ar: rifle(), ar2: rifle(-0.012, -0.01), smg: rifle(0.008, -0.07), shotgun: rifle(0.018),
+  sniper: rifle(-0.014), svd: rifle(-0.01), spectre: rifle(-0.018), lr50: rifle(-0.034, -0.03), m82: rifle(-0.034, -0.06),
+  // no quadril, com os canos abaixo das mãos; ao patrulhar, a boca só baixa um pouco
+  minigun: { up: hipUp, low: { ...hipUp, pos: [0.05, -0.36, 0.17], rot: [-0.18, 0.1, 0] } },
+  // tubo apoiado sobre o ombro direito
+  launcher: { up: { pos: [0.066, 0.036, 0.09], rot: NONE, head: [-0.012, -0.01, 0], tilt: [-0.03, 0, -0.1] }, low: { pos: [0.07, 0.0, 0.11], rot: [0.32, 0.12, 0], head: [-0.012, 0, 0], tilt: [0, 0, 0.04] } },
+  pistol: side, revolver: side,
 };
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _e = new THREE.Euler();
 const _inv = new THREE.Matrix4(), _sh = new THREE.Vector3(), _el = new THREE.Vector3(), _wr = new THREE.Vector3(), _v = new THREE.Vector3();
@@ -446,6 +458,7 @@ export class HeroModel {
     if (t === 'gauntlet') this.gun.group.position.set(-0.055, 0, 0.1);
     this.gun.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.gunHolder.add(this.gun.group);
+    this.fit = GESTURES[t] ? bodyHands(t) : null;
     this.armed = blade || t === 'gauntlet' || def.slot === 'secondary' ? 'p' : 'r';
     if (this.gunPos[this.grip]) this.setGrip(this.armed);
   }
@@ -547,7 +560,7 @@ export class HeroModel {
 
   // Arma e braços: a arma sobe ao ombro ou descansa no peito, e os braços a acompanham.
   holdGun(dt, c, grip) {
-    const b = this.b, g = this.gunPos[grip], h = grip === 'r' && this.gunDef ? HOLD[this.gunDef.model.type] : null;
+    const b = this.b, g = this.gunPos[grip], type = this.gunDef && this.gunDef.model.type, h = grip === this.armed && type ? HOLD[type] : null;
     const w = c.weapon, rel = this.rel || (this.rel = newReload());
     this.gunHolder.position.set(g[0], g[1] - 1.42, g[2] + 0.03);
     this.gunHolder.quaternion.identity();
@@ -556,23 +569,29 @@ export class HeroModel {
       const busy = c.lowReady === undefined ? c.state !== 'roam' : !c.lowReady;
       const loading = w && w.reloading ? w.reloadProgress : 0;
       this.raise = damp(this.raise === undefined ? 1 : this.raise, busy ? 1 : 0, busy ? 13 : 5, dt || 0);
-      reloadPose(loading, rel);
-      const k = this.raise * (1 - 0.55 * rel.tilt), l = 1 - k; // na recarga, a arma desce um pouco do rosto
+      // ferrolho e telha acompanham o tiro
+      const act = GESTURES[type].bolt || GESTURES[type].pump, cyc = act && w && w.mag > 0 && w.sinceShot != null ? Math.min(1, w.sinceShot / (this.gunDef.cycle || 0.7)) : 1;
+      reloadPose(loading, rel, type, cyc);
+      const hung = type === 'minigun';
+      const k = this.raise * (1 - (hung || type === 'launcher' ? 0.15 : 0.55) * rel.tilt), l = 1 - k; // na recarga, a arma desce um pouco do rosto
       const mix = (a, q) => a[q] * k;
       const { up, low } = h;
       const sway = Math.sin(this.phase) * 0.02 * this.move;
       this.gunHolder.position.x += mix(up.pos, 0) + low.pos[0] * l;
       this.gunHolder.position.y += mix(up.pos, 1) + low.pos[1] * l + Math.abs(sway) * l;
       this.gunHolder.position.z += mix(up.pos, 2) + low.pos[2] * l;
-      _e.set(mix(up.rot, 0) + low.rot[0] * l + 0.05 * rel.knock + 0.45 * rel.tilt, mix(up.rot, 1) + low.rot[1] * l + sway - 0.35 * rel.tilt * this.raise, mix(up.rot, 2) + low.rot[2] * l - 0.35 * rel.tilt);
+      _e.set(mix(up.rot, 0) + low.rot[0] * l + 0.05 * rel.knock + (hung ? 0 : 0.45) * rel.tilt, mix(up.rot, 1) + low.rot[1] * l + sway - (hung ? 0 : 0.35) * rel.tilt * this.raise, mix(up.rot, 2) + low.rot[2] * l - (hung ? 0 : 0.35) * rel.tilt);
+      if (type === 'launcher') { // traz a boca do tubo para perto, ao alcance da mão
+        _e.x -= 0.75 * rel.tilt; _e.y += 0.75 * rel.tilt;
+        this.gunHolder.position.x += 0.1 * rel.tilt; this.gunHolder.position.y -= 0.14 * rel.tilt; this.gunHolder.position.z += 0.2 * rel.tilt;
+      }
       this.gunHolder.quaternion.setFromEuler(_e);
       _v.set(mix(up.head, 0) + low.head[0] * l, mix(up.head, 1) + low.head[1] * l, mix(up.head, 2) + low.head[2] * l);
       b.head.position.add(_v);
       b.head.rotation.x += mix(up.tilt, 0) + low.tilt[0] * l - 0.22 * rel.tilt;
       b.head.rotation.y += mix(up.tilt, 1) + low.tilt[1] * l;
       b.head.rotation.z += mix(up.tilt, 2) + low.tilt[2] * l;
-      const mag = this.gun && this.gun.mag;
-      if (mag) { mag.matrixAutoUpdate = false; mag.matrix.copy(rel.mag); mag.matrixWorldNeedsUpdate = true; }
+      if (this.gun) moveParts(this.gun, type, rel, loading > 0);
     }
     // mãos presas à arma: transformação da arma em relação à pose modelada
     b.aim.updateMatrix();
@@ -581,7 +600,7 @@ export class HeroModel {
     const G = _v.set(-g[0], -g[1], -g[2]);
     for (const s of ['R', 'L']) {
       _m2.copy(_m);
-      if (s === 'L' && h) _m2.multiply(rel.hand);
+      if (h) _m2.multiply(s === 'L' ? rel.hand : rel.right).multiply(this.fit[s]);
       _m2.multiply(_inv.makeTranslation(G.x, G.y, G.z)); // leva da pose de repouso à atual
       this.armTo(s, this.armRest[grip], _m2);
     }
@@ -594,8 +613,9 @@ export class HeroModel {
     _wr.copy(rest[ha]).applyMatrix4(hand);
     const l1 = rest[ua].distanceTo(rest[fa]), l2 = rest[fa].distanceTo(rest[ha]);
     _d.copy(_wr).sub(_sh);
-    const L = Math.max(0.12, Math.min(_d.length(), (l1 + l2) * 0.999));
+    const L = Math.max(0.12, Math.min(_d.length(), (l1 + l2) * 0.999)), far = _d.length() > L;
     _d.normalize();
+    if (far) _wr.copy(_sh).addScaledVector(_d, L); // fora de alcance: a mão para onde o braço chega
     const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
     _p.copy(POLE[s]).addScaledVector(_d, -POLE[s].dot(_d)).normalize();
     _el.copy(_sh).addScaledVector(_d, x).addScaledVector(_p, h);

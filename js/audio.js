@@ -267,8 +267,7 @@ export class AudioEngine {
       return;
     }
     if (def.model.type === 'shotgun') {
-      const n = Math.min(4, def.mag);
-      for (let i = 0; i < n; i++) this.click(t + 0.25 + i * (r * 0.75 / n), 1800, 0.22 * v, dest);
+      for (const u of [0.17, 0.35, 0.53, 0.71]) this.click(t + r * u, 1800, 0.22 * v, dest); // mesmos tempos do gesto (arms.js)
       this.click(t + r * 0.9, 1200, 0.3 * v, dest);
       this.click(t + r * 0.95, 2200, 0.25 * v, dest);
       return;

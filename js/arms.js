@@ -29,20 +29,29 @@ export const GESTURES = {
   spectre: { kind: 'mag', guard: [0, 0.036, -0.27], wide: 1.18, grip: [0, -0.001, 0], mag: [-0.004, -0.05, -0.12], lug: [0, 0, -0.12], bolt: [0.056, 0.036, 0.062, 0.075] },
   lr50: { kind: 'mag', guard: [0, 0.042, -0.3], wide: 1.4, grip: [0, -0.003, 0.002], mag: [-0.004, -0.075, -0.14], lug: [0, 0, -0.13], bolt: [0.066, 0.04, 0.08, 0.11] },
   shotgun: { kind: 'shell', guard: [0, 0.018, -0.36], grip: [0, -0.001, 0.022], port: [-0.006, -0.045, -0.1], pump: 0.085 },
-  minigun: { kind: 'box', guard: [0, -0.034, -0.285], wide: 0.82, grip: [0, -0.001, -0.003], mag: [-0.15, -0.075, -0.05], lug: [-0.115, 0.05, -0.03] },
-  launcher: { kind: 'rocket', wrap: true, guard: [0, -0.03, -0.239], grip: [0, 0.002, -0.005], shell: [0, 0.066, -0.55] },
+minigun: { kind: 'box', wrap: true, turn: [0.35, 0, -1.571], guard: [-0.173, -0.038, -0.24], grip: [0, 0, -0.002], mag: [0.13, -0.15, -0.05], lug: [0.08, -0.2, -0.03], out: [0.08, -0.32, 0.12] },
+  launcher: { kind: 'rocket', wrap: true, guard: [0, -0.03, -0.239], grip: [0, 0.002, -0.005], shell: [-0.02, 0.028, -0.6] },
   pistol: { kind: 'pistol', two: true, guard: PSUP, mag: [-0.012, -0.135, 0.058], lug: [0, -0.07, 0.045] },
-  revolver: { kind: 'cyl', two: true, guard: [-0.02, -0.08, 0.06], grip: [0, -0.004, 0.017], mag: [-0.095, -0.075, 0.035] },
+  revolver: { kind: 'cyl', two: true, guard: [-0.02, -0.08, 0.06], grip: [0, -0.004, 0.017], mag: [-0.085, -0.055, 0.06] },
 };
+
+// Ajuste das mãos dos bots (luvas do corpo, modeladas no fuzil ou na pistola) a cada arma.
+export function bodyHands(type) {
+  const G = GESTURES[type], C = G.guard, R0 = G.two ? PSUP : GUARD, g = G.grip || [0, 0, 0];
+  const e = new THREE.Matrix4().makeTranslation(C[0], C[1], C[2]);
+  if (G.turn) e.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-1.94, 0, 0))).multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2));
+  e.multiply(new THREE.Matrix4().makeTranslation(-R0[0], -R0[1], -R0[2]));
+  return { L: e, R: new THREE.Matrix4().makeTranslation(g[0], g[1], g[2]) };
+}
 
 const smoothPulse = (p, a, b, c, d) => smooth(p, a, b) * (1 - smooth(p, c, d));
 const _r = new THREE.Matrix4(), _m = new THREE.Matrix4(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _p1 = V(0, 0, 0), _s1 = V(1, 1, 1), _e = new THREE.Euler(), _c0 = V(), _t0 = V();
 const quat = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ'));
 const HOLD = quat(1.75, 0, 0.25); // mão fechada no carregador, polegar para a frente
 const HOLDV = quat(0.1, 0.25, 0.1); // o mesmo, partindo do punho vertical
-const HOLDB = quat(0.2, 0.1, -0.7); // lado de fora da caixa de munição
+const HOLDB = quat(0, 0, 0.9); // da alça à fita de munição
 const PALMUP = quat(0.3, 0.25, 0.1); // cartucho entre os dedos, palma para cima
-const UNDER = quat(0.05, 0, 0); // ogiva apoiada na palma
+const UNDER = quat(0.6, 0, -0.35); // ogiva apoiada na palma
 const PMAG = quat(-0.35, 0.1, -0.25); // palma empurrando o carregador da pistola
 const PLOAD = quat(-0.25, -0.35, -0.35); // carregador rápido atrás do tambor
 const ONBOLT = quat(0.5, -0.5, -0.55); // mão do gatilho na manopla do ferrolho
@@ -80,7 +89,8 @@ export function reloadPose(p, out, type = 'ar', cycle = 1) {
       const rock = (G.rock || 0) * (p < 0.5 ? smooth(p, 0.2, 0.29) : 1 - smooth(p, 0.6, 0.67));
       const off = p < 0.45 ? smooth(p, 0.27, 0.42) : 1 - smooth(p, 0.46, 0.62);
       const f = off * off; // sai reto antes de se afastar
-      if (G.kind === 'box') carryOut(out.mag, G.lug, 0, 0.5 * f, -0.16 * f, -0.5 * off, 0.1 * f);
+      if (G.kind === 'box') out.magOn = off < 0.8;
+      if (G.kind === 'box') carryOut(out.mag, G.lug, 0, -0.6 * f, G.out[0] * f, G.out[1] * off, G.out[2] * f);
       else carryOut(out.mag, G.lug, -0.42 * rock - 0.35 * f, 0.25 * f, -0.1 * f, -0.36 * off, 0.13 * f);
       carry(out.hand, C, _t0.set(...G.mag), G.kind === 'box' ? HOLDB : G.wrap ? HOLDV : HOLD, grab);
       if (grab > 0.999) out.hand.premultiply(out.mag);
@@ -305,7 +315,7 @@ export class Arms {
     const w = G.wide || 1;
     this.base = {
       e: G.two ? new THREE.Matrix4().makeTranslation(C[0] - PSUP[0], C[1] - PSUP[1], C[2] - PSUP[2])
-        : G.wrap ? new THREE.Matrix4().makeTranslation(C[0], C[1], C[2]).multiply(new THREE.Matrix4().makeScale(-1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(-GRIP[0], -GRIP[1], -GRIP[2]))
+        : G.wrap ? new THREE.Matrix4().makeTranslation(C[0], C[1], C[2]).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(G.turn || [0, 0, 0])))).multiply(new THREE.Matrix4().makeScale(-1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(-GRIP[0], -GRIP[1], -GRIP[2]))
           : new THREE.Matrix4().makeTranslation(C[0], C[1], C[2]).multiply(new THREE.Matrix4().makeScale(w, w, w)).multiply(new THREE.Matrix4().makeTranslation(-GUARD[0], -GUARD[1], -GUARD[2])),
       d: new THREE.Matrix4().makeTranslation(g[0], g[1], g[2]),
     };
@@ -314,7 +324,7 @@ export class Arms {
     this.sleeves = new THREE.Group();
     this.sleeves.add(this.sleeve.e.mesh, this.sleeve.d.mesh);
     this.shoulder = { e: V(-0.2, -0.34, 0.12), d: V(0.24, -0.34, 0.16) };
-    this.pole = { e: V(-0.55, -0.8, 0.1), d: V(0.8, -0.6, 0) };
+    this.pole = { e: type === 'minigun' ? V(-0.5, -0.5, 0.7) : V(-0.55, -0.8, 0.1), d: V(0.8, -0.6, 0) };
     this.w = V(); this.c = V();
   }
 

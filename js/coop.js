@@ -135,6 +135,7 @@ export function installCoop(Game) {
         // arma em mãos: só as permitidas; o restante aparece como a arma principal do equipamento
         const wid = WEAPONS[msg.w] && this.remoteMayUse(r, msg.w) ? msg.w : (r.loadout && r.loadout.primary) || 'tempest';
         r.applyNet(x, y, z, msg.yw, msg.pt, msg.ct, wid, msg.v[0], msg.v[1]);
+        r.applyPosture(msg.r === 1 ? 2 : 1, r.shots);
         break;
       }
       case 'fire': {
@@ -224,7 +225,7 @@ export function installCoop(Game) {
       c.id, r2(c.pos.x), r2(c.pos.y), r2(c.pos.z), r3(c.yaw), r3(c.pitch), r2(c.crouchT), c.alive ? 1 : 0,
       Math.max(0, Math.round(c.health)), c.weapon.def.id, c.kills, c.deaths, c.headshots, Math.round(c.damageDealt), c.shots, c.hits,
       ((c.spotted && c.spotted.A > t) || c.spottedUntil > t) ? 1 : 0, r2(c.vel.x), r2(c.vel.z),
-      c.spawnProtect > 0 ? 1 : 0,
+      c.spawnProtect > 0 ? 1 : 0, c.weapon.reloading ? 2 : c.state === 'roam' ? 0 : 1,
     ]);
     const w = this.wind ? [r3(this.wind.base.dir), r2(this.wind.base.speed)] : null;
     const pk = this.pickups ? this.pickups.snapshot() : null;
@@ -316,6 +317,7 @@ export function installCoop(Game) {
           c.spawnProtect = e[19] ? 1 : 0;
           if (c.alive && !wasAlive) c.teleport(e[1], e[3], e[4]);
           c.applyNet(e[1], e[2], e[3], e[4], e[5], e[6], e[9], e[17], e[18]);
+          c.applyPosture(e[20] ?? 1, e[14]);
           if (e[16]) c.spotted = { [p.team]: this.time + 0.6 };
         }
         break;
@@ -514,7 +516,7 @@ export function installCoop(Game) {
       this.inputT = INPUT_DT;
       this.net.toHost({
         t: 'in', s: p.spawnSeq, p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], v: [r2(p.vel.x), r2(p.vel.z)],
-        yw: r3(p.yaw), pt: r3(p.pitch), ct: r2(p.crouchT), w: p.weapon.def.id,
+        yw: r3(p.yaw), pt: r3(p.pitch), ct: r2(p.crouchT), w: p.weapon.def.id, r: p.weapon.reloading ? 1 : 0,
       }, true);
     }
     this.frameTail(dt);
