@@ -492,10 +492,11 @@ export class Menu {
     // cabelo escondido sob capacete, capuz ou balaclava
     const hidden = look.head !== 'none' || look.face === 'balaclava';
     $('pf-hair').closest('.pf-row').classList.toggle('dim', hidden);
-    // personagem pronto: só a camuflagem da farda pode mudar
+    // personagem pronto: mudam a camuflagem e o equipamento; a sigla só aparece no capacete antidistúrbio
     const hero = look.hero !== 'none';
-    for (const id of ['pf-skin', 'pf-eyes', 'pf-haircolor', 'pf-head', 'pf-facegear', 'pf-gear', 'pf-swat']) $(id).closest('.pf-row').classList.toggle('hidden', hero);
+    for (const id of ['pf-skin', 'pf-eyes', 'pf-haircolor']) $(id).closest('.pf-row').classList.toggle('hidden', hero);
     $('pf-hair').closest('.pf-row').classList.toggle('hidden', hero);
+    $('pf-swat').closest('.pf-row').classList.toggle('hidden', hero && look.head !== 'antidist');
     $('pf-name').textContent = name || 'Seu apelido';
     const msg = $('pf-nick-msg');
     msg.textContent = problem || 'De 2 a 16 caracteres. Aparece para os outros jogadores e no ranking; evite usar o nome completo.';

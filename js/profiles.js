@@ -50,7 +50,7 @@ export const CAMOS = [
   { id: 'noturno', name: 'Noturno', kind: 'blobs', colors: ['#1c2430', '#0e1218', '#2e3a4c', '#3b4656'] },
 ];
 
-// Personagens prontos: têm corpo e rosto próprios (js/hero.js); do perfil, usam só a camuflagem.
+// Personagens prontos: têm corpo e rosto próprios (js/hero.js); do perfil, usam a camuflagem e o equipamento.
 export const HEROES = [
   { id: 'none', name: 'Personalizado' },
   { id: 'comandante', name: 'Comandante' },

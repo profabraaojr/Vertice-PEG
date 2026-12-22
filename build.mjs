@@ -26,7 +26,7 @@ html = html.replace('<script src="vendor/peerjs.min.js"></script>', () => `<scri
 const prof = fs.readFileSync('assets/professor.jpg').toString('base64');
 for (const q of ["'", '"', '`']) html = html.split(`${q}assets/professor.jpg${q}`).join(`${q}data:image/jpeg;base64,${prof}${q}`);
 // personagem Comandante: malha e textura embutidas
-for (const [f, mime] of [['comandante.bin', 'application/octet-stream'], ['comandante.jpg', 'image/jpeg']]) {
+for (const [f, mime] of [['comandante.bin', 'application/octet-stream'], ['equipamentos.bin', 'application/octet-stream'], ['comandante.jpg', 'image/jpeg']]) {
   const d = fs.readFileSync(`assets/${f}`).toString('base64');
   for (const q of ["'", '"', '`']) html = html.split(`${q}assets/${f}${q}`).join(`${q}data:${mime};base64,${d}${q}`);
 }

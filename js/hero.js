@@ -2,16 +2,17 @@
 //
 // A geometria (assets/comandante.bin) e a textura da cabeça (assets/comandante.jpg) só são baixadas
 // quando o personagem aparece. Enquanto carregam, o corpo fica invisível por instantes.
+// Capacetes, capuz e máscaras ficam em assets/equipamentos.bin, baixado só quando alguém usa um deles.
 // Formato do .bin: 4 bytes com o tamanho do cabeçalho, cabeçalho JSON e os blocos de dados.
 //
 // O esqueleto é plano: os ossos são filhos diretos de `body`, e as pernas usam cinemática inversa,
 // com os pés presos ao chão. A classe tem a mesma interface de CharacterModel (models.js).
 import * as THREE from 'three';
 import { buildGun } from './guns.js';
-import { camoTexture } from './profiles.js';
+import { camoTexture, lookColors } from './profiles.js';
 import { damp } from './utils.js';
 
-const SRC = { bin: 'assets/comandante.bin', tex: 'assets/comandante.jpg' };
+const SRC = { bin: 'assets/comandante.bin', tex: 'assets/comandante.jpg', kit: 'assets/equipamentos.bin' };
 const GEAR_MAT = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 });
 const V = (a) => new THREE.Vector3(...a);
 
@@ -53,6 +54,7 @@ function parse(buf) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
     geo[name] = g;
   }
+  if (meta.head) { meta.head.d = arr(Int16Array, meta.head.d); meta.head.k = arr(Uint8Array, meta.head.k); }
   return { meta, geo };
 }
 
@@ -67,6 +69,83 @@ export function loadHero() {
     }).catch((e) => { loading = null; throw e; }); // sem rede: tenta de novo na próxima vez
   }
   return loading;
+}
+
+// ---------- equipamento de cabeça e rosto ----------
+let kitLoading = null;
+function loadKit() {
+  if (!kitLoading) kitLoading = fetchBin(SRC.kit).then(parse).catch((e) => { kitLoading = null; throw e; });
+  return kitLoading;
+}
+
+// O que cada peça exige da cabeça. cachos: esconde os fios soltos do topo; cabelo: achata o cabelo;
+// orelha: encosta as orelhas; barba: achata a barba e esconde os fios.
+const FIT = {
+  tatico: { cachos: 1, cabelo: 1 }, classico: { cachos: 1, cabelo: 1 },
+  antidist: { cachos: 1, cabelo: 1, orelha: 1, barba: 1 }, fleece: { cachos: 1, cabelo: 1, orelha: 1, barba: 1 },
+  balaclava: { cachos: 1, cabelo: 1, orelha: 1, barba: 1 }, tela: { cachos: 1, cabelo: 1, orelha: 1, barba: 1 },
+  gas: { barba: 1 },
+};
+
+const headCache = new Map();
+function fittedHead(base, h, worn) {
+  const fit = Object.assign({}, ...worn.map((w) => FIT[w]));
+  const key = ['cachos', 'cabelo', 'orelha', 'barba'].map((k) => (fit[k] ? 1 : 0)).join('');
+  if (headCache.has(key)) return headCache.get(key);
+  const g = base.clone();
+  const on = [0, fit.cabelo, fit.barba, fit.orelha];
+  const pos = g.attributes.position.array;
+  for (let i = 0; i < h.n; i++) if (on[h.k[i]]) for (let a = 0; a < 3; a++) pos[i * 3 + a] += h.d[i * 3 + a] * h.sc;
+  const keep = [];
+  const ix = base.index.array;
+  for (let i = 0; i < ix.length; i += 3) {
+    const v = ix[i];
+    if (v >= h.cab ? !fit.barba : v >= h.n ? !fit.cachos : true) keep.push(v, ix[i + 1], ix[i + 2]);
+  }
+  g.setIndex(keep);
+  g.boundingSphere = base.boundingSphere;
+  headCache.set(key, g);
+  return g;
+}
+
+const texCache = new Map();
+function canvasTex(key, w, h, draw) {
+  if (texCache.has(key)) return texCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c);
+  t.flipY = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  texCache.set(key, t);
+  return t;
+}
+const meshTex = () => {
+  const t = canvasTex('tela', 64, 64, (x) => {
+    x.fillStyle = '#3c3e42'; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = '#0a0b0c';
+    for (let j = 0; j < 8; j++) for (let i = -1; i < 8; i++) { x.beginPath(); x.ellipse(i * 8 + (j % 2 ? 8 : 4), j * 8 + 4, 2.7, 2.2, 0, 0, 7); x.fill(); }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+const swatTex = () => canvasTex('swat', 512, 128, (x) => {
+  x.fillStyle = '#e9ecef'; x.font = '900 104px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('S.W.A.T.', 256, 68, 490);
+});
+
+function kitMaterial(part, hex) {
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  const [name, kind] = part.split('_');
+  const cloth = name === 'balaclava' || name === 'fleece' || name === 'tela';
+  if (kind === 'g') return std({ color: 0x20282e, roughness: 0.08, metalness: 0.2, transparent: true, opacity: name === 'gas' ? 0.42 : 0.3, depthWrite: false, side: THREE.DoubleSide });
+  if (kind === 's') return std({ map: swatTex(), roughness: 0.7, transparent: true, alphaTest: 0.35 });
+  if (kind === 'm') return std({ map: meshTex(), vertexColors: true, roughness: 0.95 });
+  const color = new THREE.Color(kind === 'p' || name === 'gas' ? 0x2b2d31 : hex);
+  if (hex === 0x18191c && kind === 'c' && name !== 'gas') color.setHex(0x232529); // preto com relevo legível
+  if (kind === 'c') color.multiplyScalar(1.3); // a oclusão gravada nos vértices vai até 1/1,3
+  return std({ color, vertexColors: true, roughness: cloth ? 0.96 : 0.58, metalness: cloth ? 0 : 0.08 });
 }
 
 const BONES = ['pel', 'upp', 'aim', 'head', 'thL', 'shL', 'ftL', 'thR', 'shR', 'ftR'];
@@ -92,7 +171,10 @@ export class HeroModel {
     this.aim.add(this.gunHolder);
     this.gun = null;
     this.setGrip('r', { r: [0.096, 1.448, -0.392], p: [0.055, 1.455, -0.49] });
-    this.whenReady = loadHero().then((d) => { this.build(d); return true; }).catch((e) => { console.warn('Comandante: modelo não carregou', e); return false; });
+    const worn = this.worn = [look.head, look.face === 'tela' ? 'balaclava' : null, look.face].filter((k) => FIT[k]);
+    // sem o arquivo dos equipamentos, o personagem aparece de cabeça descoberta
+    const kit = worn.length ? loadKit().catch((e) => { console.warn('Equipamentos: modelo não carregou', e); return null; }) : null;
+    this.whenReady = Promise.all([loadHero(), kit]).then(([d, k]) => { this.build(d, k); return true; }).catch((e) => { console.warn('Comandante: modelo não carregou', e); return false; });
   }
 
   setGrip(k, gun) {
@@ -103,7 +185,7 @@ export class HeroModel {
     if (this.arms) for (const [key, list] of Object.entries(this.arms)) for (const m of list) m.visible = key === k;
   }
 
-  build({ meta, geo, headMat, gearMat }) {
+  build({ meta, geo, headMat, gearMat }, kit) {
     const J = this.J = Object.fromEntries(Object.entries(meta.j).map(([k, v]) => [k, V(v)]));
     const b = this.b = {};
     for (const n of BONES) b[n] = n === 'aim' ? this.aim : new THREE.Object3D();
@@ -122,19 +204,32 @@ export class HeroModel {
     this.fabric = fabric;
     const vest = new THREE.MeshStandardMaterial({ color: new THREE.Color(this.color).multiplyScalar(0.62), roughness: 0.85 });
     const mesh = (g, m) => {
-      const s = new THREE.SkinnedMesh(geo[g], m);
-      s.boundingSphere = geo[g].boundingSphere;
+      const src = typeof g === 'string' ? geo[g] : g;
+      const s = new THREE.SkinnedMesh(src, m);
+      s.boundingSphere = src.boundingSphere;
       s.castShadow = true;
       s.bind(this.skeleton, new THREE.Matrix4());
       this.body.add(s);
       return s;
     };
-    mesh('calca', fabric); mesh('colete', vest); mesh('equip', gearMat); mesh('cabeca', headMat);
+    mesh('calca', fabric); mesh('colete', vest); mesh('equip', gearMat); mesh(kit ? fittedHead(geo.cabeca, kit.meta.head, this.worn) : geo.cabeca, headMat);
+    if (kit) this.wear(kit, mesh);
     this.arms = { r: [mesh('gandola_r', fabric), mesh('luvas_r', gearMat)], p: [mesh('gandola_p', fabric), mesh('luvas_p', gearMat)] };
     this.len = {};
     for (const s of ['L', 'R']) this.len[s] = [J[`hip${s}`].distanceTo(J[`knee${s}`]), J[`knee${s}`].distanceTo(J[`ank${s}`])];
     this.setGrip(this.grip, meta.gun);
     this.ready = true;
+  }
+
+  // veste capacete, capuz e máscaras; acompanham a cabeça e a gola segue o tronco
+  wear(kit, mesh) {
+    const hex = lookColors(this.look).gear;
+    for (const part of Object.keys(kit.geo)) {
+      const [name, kind] = part.split('_');
+      if (!this.worn.includes(name) || (kind === 's' && !this.look.swat)) continue;
+      const m = mesh(kit.geo[part], kitMaterial(part, hex));
+      if (kind === 'g' || kind === 's') m.castShadow = false;
+    }
   }
 
   setWeapon(def) {

@@ -186,7 +186,7 @@ Os recordes dos desafios ficam salvos no aparelho.
 - **cor do equipamento** (5: preto, azul-marinho, cinza, verde-oliva e areia);
 - **sigla SWAT** opcional no colete (costas e peito) e, com o capacete antidistúrbio, na viseira.
 
-Todas as peças ficam livres desde o início. São só visuais: não protegem e não aparecem na visão em primeira pessoa. A máscara de gás não encaixa com o capuz nem com o capacete antidistúrbio (o editor bloqueia a combinação), e o cabelo fica escondido sob capacete, capuz ou balaclava. Metade dos bots também usa capacete ou máscara.
+O Comandante usa as mesmas peças em versão própria, modelada sobre a cabeça dele (`assets/equipamentos.bin`, baixado só quando alguém veste um equipamento). Todas as peças ficam livres desde o início. São só visuais: não protegem e não aparecem na visão em primeira pessoa. A máscara de gás não encaixa com o capuz nem com o capacete antidistúrbio (o editor bloqueia a combinação), e o cabelo fica escondido sob capacete, capuz ou balaclava. Metade dos bots também usa capacete ou máscara.
 
 O uniforme em si (colete, cinto, coturnos, luvas e as cores da equipe) é igual para todos; a camuflagem muda só a estampa da farda e das mangas. O personagem aparece em 3D, girando, com um close do rosto. O perfil fica salvo só no navegador do aparelho e pode ser apagado a qualquer momento.
 
