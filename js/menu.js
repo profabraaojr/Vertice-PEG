@@ -203,6 +203,13 @@ export class Menu {
     this.previewAuto = 0;
     requestAnimationFrame(() => {
       // miniaturas 3D dos cartões (desenhadas uma vez por abertura)
+      // peças carregadas depois (manoplas): refaz a miniatura e a prévia
+      this.app.preview.onGunReady = (id) => {
+        const cv = document.querySelector(`.wcard[data-id="${id}"] canvas`);
+        if (!cv || !cv.clientWidth) return;
+        this.app.preview.render(this.fitDef(id), cv, 0.32, 0.1);
+        if (this.loFocus === id) this.renderDetail();
+      };
       document.querySelectorAll('.wcard').forEach((c) => this.app.preview.render(this.fitDef(c.dataset.id), c.querySelector('canvas'), 0.32, 0.1));
       this.renderLoadout();
     });

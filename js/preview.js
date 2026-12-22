@@ -40,7 +40,7 @@ export class WeaponPreview {
     const entry = { wrap, size };
     this.models.set(id, entry);
     // modelo que chega depois: refaz a medida e o desenho
-    if (gun.ready) gun.ready.then(() => { this.models.delete(id); if (this.current === entry) { this.pivot.remove(wrap); this.current = null; } if (this.onReady) this.onReady(); });
+    if (gun.ready) gun.ready.then(() => { this.models.delete(id); if (this.current === entry) { this.pivot.remove(wrap); this.current = null; } if (this.onReady) this.onReady(); if (this.onGunReady) this.onGunReady(def.id); });
     return entry;
   }
 
