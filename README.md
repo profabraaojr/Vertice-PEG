@@ -184,9 +184,9 @@ Os recordes dos desafios ficam salvos no aparelho.
 - **cabeça:** nenhum, capacete tático (corte alto, trilhos laterais e suporte para visão noturna), capacete antidistúrbio (cobre as orelhas, com viseira e proteção de nuca), capacete clássico (aba em volta) ou capuz de fleece com gola alta; os capacetes contornam o formato da cabeça e encaixam sobre a balaclava e as máscaras;
 - **rosto:** nenhum, balaclava, máscara de tela ou máscara de gás (com dois filtros laterais e válvula central);
 - **cor do equipamento** (5: preto, azul-marinho, cinza, verde-oliva e areia);
-- **sigla SWAT** opcional no colete (costas e peito) e, com o capacete antidistúrbio, na viseira.
+- **sigla SWAT** opcional no colete (costas e peito, no lugar da mochila) e, com o capacete antidistúrbio, na viseira.
 
-O Comandante usa as mesmas peças em versão própria, modelada sobre a cabeça dele (`assets/equipamentos.bin`, baixado só quando alguém veste um equipamento). Todas as peças ficam livres desde o início. São só visuais: não protegem e não aparecem na visão em primeira pessoa. A máscara de gás não encaixa com o capuz nem com o capacete antidistúrbio (o editor bloqueia a combinação), e o cabelo fica escondido sob capacete, capuz ou balaclava. Metade dos bots também usa capacete ou máscara.
+Todos os personagens (soldados, bots, Comandante, SWAT, criminosos da Crakem e civis) têm corpo modelado no Blender: `assets/corpo.bin`, `civis.bin`, `rostos.bin`, `comandante.bin` e `equipamentos.bin`. O editor oferece quatro rostos, e de longe o jogo usa uma versão leve de cada peça. Todas as peças ficam livres desde o início. São só visuais: não protegem e não aparecem na visão em primeira pessoa. A máscara de gás não encaixa com o capuz nem com o capacete antidistúrbio (o editor bloqueia a combinação), e o cabelo fica escondido sob capacete, capuz ou balaclava. Metade dos bots também usa capacete ou máscara.
 
 **Câmera lenta do projétil** (`js/bulletcam.js`): quando o seu tiro na cabeça vai eliminar um adversário a 8 m ou mais, a câmera segue a bala do cano até o alvo. Vale nas partidas contra bots e no modo história; nas salas com outras pessoas não acontece. Um clique ou toque pula a cena. Em Configurações → Gráficos: sempre, só com rifles de precisão ou desligada.
 
@@ -331,7 +331,8 @@ js/ordnance.js      foguetes, explosões, foto do professor e caixa de armamento
 js/ranking.js       pontos, níveis e ranking TOP 100 (Supabase)
 supabase/ranking.sql tabela e funções do ranking (executar no painel do Supabase)
 js/preview.js       prévia 3D das armas no arsenal
-js/models.js        modelos dos personagens (rosto, olhos, cabelo, farda)
+js/hero.js          personagens com corpo humano (malhas do Blender, poses, rostos, versão leve para longe)
+js/models.js        ponto de entrada dos personagens e das armas
 js/profiles.js      perfil do jogador (apelido, validação, aparência) e camuflagens
 js/touch.js         controles de toque (joystick, mira por arraste, botões) a partir do layout ativo
 js/touchlayout.js   comandos, layouts prontos, perfis, geometria e exportação dos controles de toque

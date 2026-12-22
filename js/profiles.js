@@ -55,6 +55,15 @@ export const HEROES = [
   { id: 'none', name: 'Personalizado' },
   { id: 'comandante', name: 'Comandante' },
 ];
+// Rostos do personagem personalizado (malhas em assets/rostos.bin)
+export const FACES = [
+  { id: 'm1', name: 'Homem 1' },
+  { id: 'm2', name: 'Homem 2' },
+  { id: 'f1', name: 'Mulher 1' },
+  { id: 'f2', name: 'Mulher 2' },
+];
+// rosto inicial, coerente com o cabelo
+const faceFor = (hair, k) => (['longo', 'rabo', 'trancas', 'coque'].includes(hair) || (hair === 'cacheado' && k > 0.6) ? (k * 97 % 1 < 0.5 ? 'f1' : 'f2') : (k * 97 % 1 < 0.5 ? 'm1' : 'm2'));
 // Equipamento de cabeça e rosto (só visual; não protege). Todos livres desde o início.
 export const HEADGEAR = [
   { id: 'none', name: 'Nenhum' },
@@ -92,7 +101,9 @@ function hash(str) {
 export function defaultLook(name) {
   const r = mulberry32(hash(name || 'Jogador'));
   const pick = (list) => list[Math.floor(r() * list.length)].id;
-  return { skin: pick(SKINS), eyes: pick(EYES.slice(0, 4)), hair: pick(HAIRS), hairColor: pick(HAIR_COLORS.slice(0, 4)), camo: 'mata', head: 'none', face: 'none', gear: 'g1', swat: false, hero: 'none' };
+  const look = { skin: pick(SKINS), eyes: pick(EYES.slice(0, 4)), hair: pick(HAIRS), hairColor: pick(HAIR_COLORS.slice(0, 4)), camo: 'mata', head: 'none', face: 'none', gear: 'g1', swat: false, hero: 'none' };
+  look.rosto = faceFor(look.hair, r());
+  return look;
 }
 
 // Valida dados de aparência (inclusive os recebidos pela rede).
@@ -104,6 +115,7 @@ export function sanitizeLook(look, name = '') {
     hairColor: pickId(HAIR_COLORS, l.hairColor, d.hairColor), camo: pickId(CAMOS, l.camo, d.camo),
     head: pickId(HEADGEAR, l.head, 'none'), face: gearConflict(l.head, l.face) ? 'none' : pickId(FACEGEAR, l.face, 'none'),
     gear: pickId(GEAR_COLORS, l.gear, 'g1'), swat: l.swat === true, hero: pickId(HEROES, l.hero, 'none'),
+    rosto: pickId(FACES, l.rosto, faceFor(pickId(HAIRS, l.hair, d.hair), (hash(`${l.skin}${l.eyes}${l.hairColor}`) % 1000) / 1000)),
   };
 }
 
@@ -183,6 +195,8 @@ export function camoCanvas(id, size = 128) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
+  ctx.scale(size / 128, size / 128); // o desenho é feito numa base de 128
+  size = 128;
   const r = mulberry32(hash(def.id) + 7);
   const [base, ...rest] = def.colors;
   ctx.fillStyle = base;
@@ -226,7 +240,18 @@ export function camoCanvas(id, size = 128) {
 export function camoTexture(id) {
   const key = byId(CAMOS, id).id;
   if (camoCache.has(key)) return camoCache.get(key);
-  const t = new THREE.CanvasTexture(camoCanvas(key));
+  const cv = camoCanvas(key, 512);
+  const x = cv.getContext('2d');
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  // trama do tecido: fios cruzados em trama ripstop
+  for (let i = 0; i < 512; i += 2) {
+    x.fillStyle = `rgba(0,0,0,${i % 32 === 0 ? 0.22 : 0.05})`;
+    x.fillRect(0, i, 512, 1); x.fillRect(i, 0, 1, 512);
+    x.fillStyle = `rgba(255,255,255,${i % 32 === 0 ? 0.1 : 0.03})`;
+    x.fillRect(0, i + 1, 512, 1); x.fillRect(i + 1, 0, 1, 512);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.anisotropy = 4;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1.4, 1.4);
   t.colorSpace = THREE.SRGBColorSpace;

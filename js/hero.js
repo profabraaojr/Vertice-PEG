@@ -1,19 +1,28 @@
-// Comandante: personagem jogável com malha própria (cabeça esculpida, farda, colete e luvas).
+// Personagens com corpo humano, modelados no Blender: soldados, Comandante, agentes da SWAT,
+// criminosos da Crakem e civis. Todos usam o mesmo esqueleto e trocam de peças.
 //
-// A geometria (assets/comandante.bin) e a textura da cabeça (assets/comandante.jpg) só são baixadas
-// quando o personagem aparece. Enquanto carregam, o corpo fica invisível por instantes.
-// Capacetes, capuz e máscaras ficam em assets/equipamentos.bin, baixado só quando alguém usa um deles.
+// Arquivos (baixados só quando fazem falta):
+//   corpo.bin        farda, colete, equipamento, braços armados e a sigla SWAT
+//   civis.bin        moletom, jaqueta, camisa, jeans, tênis e braços rendidos, algemados e soltos
+//   rostos.bin       quatro rostos e os cabelos; rosto_*.jpg são as texturas de pele
+//   comandante.*     cabeça do Comandante
+//   equipamentos.bin capacetes, capuz e máscaras
 // Formato do .bin: 4 bytes com o tamanho do cabeçalho, cabeçalho JSON e os blocos de dados.
+// Peças com "~" no nome são a versão leve, usada de longe.
 //
 // O esqueleto é plano: os ossos são filhos diretos de `body`, e as pernas usam cinemática inversa,
-// com os pés presos ao chão. A classe tem a mesma interface de CharacterModel (models.js).
+// com os pés presos ao chão. Sem rede, uma silhueta simples ocupa o lugar até o modelo chegar.
 import * as THREE from 'three';
 import { buildGun } from './guns.js';
-import { camoTexture, lookColors } from './profiles.js';
-import { damp } from './utils.js';
+import { camoTexture, lookColors, defaultLook } from './profiles.js';
+import { damp, lerp } from './utils.js';
 
-const SRC = { bin: 'assets/comandante.bin', tex: 'assets/comandante.jpg', kit: 'assets/equipamentos.bin' };
-const GEAR_MAT = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 });
+const SRC = {
+  corpo: 'assets/corpo.bin', civis: 'assets/civis.bin', rostos: 'assets/rostos.bin', kit: 'assets/equipamentos.bin',
+  comandante: 'assets/comandante.bin', pele_comandante: 'assets/comandante.jpg',
+  pele_m1: 'assets/rosto_m1.jpg', pele_m2: 'assets/rosto_m2.jpg', pele_f1: 'assets/rosto_f1.jpg', pele_f2: 'assets/rosto_f2.jpg',
+};
+const std = (o) => new THREE.MeshStandardMaterial(o);
 const V = (a) => new THREE.Vector3(...a);
 
 async function fetchBin(url) {
@@ -28,6 +37,13 @@ async function fetchBin(url) {
   return r.arrayBuffer();
 }
 
+function reindex(src, index) {
+  const g = new THREE.BufferGeometry();
+  for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]);
+  g.setIndex(index);
+  g.boundingSphere = src.boundingSphere;
+  return g;
+}
 function parse(buf) {
   const hl = new DataView(buf).getUint32(0, true);
   const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
@@ -53,31 +69,77 @@ function parse(buf) {
     g.setIndex(new THREE.BufferAttribute(arr(Uint16Array, m.f), 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
     geo[name] = g;
+    if (m.f2) geo[`${name}~`] = reindex(g, new THREE.BufferAttribute(arr(Uint16Array, m.f2), 1)); // versão leve: mesmos vértices, menos triângulos
   }
-  if (meta.head) { meta.head.d = arr(Int16Array, meta.head.d); meta.head.k = arr(Uint8Array, meta.head.k); }
+  for (const h of [meta.head, ...Object.values(meta.heads || {})]) if (h) { h.d = arr(Int16Array, h.d); h.k = arr(Uint8Array, h.k); }
   return { meta, geo };
 }
 
-let loading = null;
-export function loadHero() {
-  if (!loading) {
-    loading = Promise.all([fetchBin(SRC.bin).then(parse), new THREE.TextureLoader().loadAsync(SRC.tex)]).then(([d, tex]) => {
-      tex.flipY = false;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      return { ...d, headMat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.68, side: THREE.DoubleSide }), gearMat: GEAR_MAT() };
-    }).catch((e) => { loading = null; throw e; }); // sem rede: tenta de novo na próxima vez
-  }
-  return loading;
+const loads = new Map();
+function once(key, start) {
+  if (!loads.has(key)) loads.set(key, start().catch((e) => { loads.delete(key); throw e; })); // sem rede: tenta de novo depois
+  return loads.get(key);
 }
+const bin = (k) => once(k, () => fetchBin(SRC[k]).then(parse));
+const skinTex = (k) => once(`pele_${k}`, () => new THREE.TextureLoader().loadAsync(SRC[`pele_${k}`]).then((t) => {
+  t.flipY = false;
+  t.colorSpace = k === 'comandante' ? THREE.SRGBColorSpace : THREE.NoColorSpace; // nos rostos, os canais são máscaras
+  t.anisotropy = 4;
+  return t;
+}));
+export function preloadCharacters() {
+  for (const p of [bin('corpo'), bin('rostos'), bin('kit'), ...['m1', 'm2', 'f1', 'f2'].map(skinTex)]) p.catch(() => {});
+}
+
+// ---------- materiais compartilhados ----------
+const mats = new Map();
+function shared(key, make) {
+  if (!mats.has(key)) mats.set(key, make());
+  return mats.get(key);
+}
+const cloth = (hex, k = 1) => shared(`pano${hex}|${k}`, () => std({ color: new THREE.Color(hex).multiplyScalar(k), vertexColors: true, roughness: 0.92 }));
+const camo = (id) => shared(`camo${id}`, () => std({ map: camoTexture(id), vertexColors: true, roughness: 0.95 }));
+const gearMat = (hex = 0xffffff) => shared(`equip${hex}`, () => std({ color: hex, vertexColors: true, roughness: 0.8, metalness: 0.05 }));
+
+// Pele: a textura guarda luminância (R), vermelhidão (G) e fios (B); as cores vêm do perfil.
+function skinMat(tex, face, c) {
+  return shared(`pele${face}|${c.skin}|${c.hair}|${c.eyes}`, () => {
+    const m = std({ map: tex, roughness: 0.62, side: THREE.DoubleSide });
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uSkin = { value: new THREE.Color(c.skin) };
+      s.uniforms.uHair = { value: new THREE.Color(c.hair) };
+      s.uniforms.uEye = { value: new THREE.Color(c.eyes) };
+      s.fragmentShader = `uniform vec3 uSkin; uniform vec3 uHair; uniform vec3 uEye;\n${s.fragmentShader}`.replace('#include <map_fragment>', `
+        vec3 tk = texture2D(map, vMapUv).rgb;
+        if (vMapUv.y > 0.875 && vMapUv.x < 0.126) {
+          vec3 e = pow(tk.r, 2.2) * vec3(0.92, 0.87, 0.84) * (1.0 - tk.g * vec3(0.0, 0.4, 0.4));
+          diffuseColor.rgb = mix(e, uEye * 1.25 * pow(tk.r, 1.5), tk.b);
+        } else {
+          vec3 p = uSkin * pow(tk.r / 0.8, 2.2) * (1.0 - tk.g * vec3(-0.1, 0.42, 0.4));
+          diffuseColor.rgb = mix(p, uHair * (0.35 + 0.9 * tk.r), tk.b);
+        }`);
+    };
+    m.customProgramCacheKey = () => 'pele';
+    return m;
+  });
+}
+const strandTex = () => canvasTex('fios', 256, 256, (x) => {
+  x.fillStyle = '#7a7a7a'; x.fillRect(0, 0, 256, 256);
+  let r = 7;
+  const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+  for (let i = 0; i < 1500; i++) {
+    const v = Math.round(70 + rnd() * 185), px = Math.floor(rnd() * 256), y = rnd() * 256, l = 60 + rnd() * 190;
+    x.fillStyle = `rgba(${v},${v},${v},0.6)`;
+    x.fillRect(px, y, 1, l); x.fillRect(px, y - 256, 1, l);
+  }
+});
+const hairMat = (hex) => shared(`cabelo${hex}`, () => {
+  const t = strandTex();
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return std({ color: new THREE.Color(hex).multiplyScalar(1.9), map: t, vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
+});
 
 // ---------- equipamento de cabeça e rosto ----------
-let kitLoading = null;
-function loadKit() {
-  if (!kitLoading) kitLoading = fetchBin(SRC.kit).then(parse).catch((e) => { kitLoading = null; throw e; });
-  return kitLoading;
-}
-
 // O que cada peça exige da cabeça. cachos: esconde os fios soltos do topo; cabelo: achata o cabelo;
 // orelha: encosta as orelhas; barba: achata a barba e esconde os fios.
 const FIT = {
@@ -88,24 +150,28 @@ const FIT = {
 };
 
 const headCache = new Map();
-function fittedHead(base, h, worn) {
+// devolve a cabeça completa e a leve, já com orelhas, cabelo e barba acomodados
+function fittedHead(id, base, light, h, worn) {
   const fit = Object.assign({}, ...worn.map((w) => FIT[w]));
-  const key = ['cachos', 'cabelo', 'orelha', 'barba'].map((k) => (fit[k] ? 1 : 0)).join('');
+  const key = id + ['cachos', 'cabelo', 'orelha', 'barba'].map((k) => (fit[k] ? 1 : 0)).join('');
   if (headCache.has(key)) return headCache.get(key);
   const g = base.clone();
   const on = [0, fit.cabelo, fit.barba, fit.orelha];
   const pos = g.attributes.position.array;
   for (let i = 0; i < h.n; i++) if (on[h.k[i]]) for (let a = 0; a < 3; a++) pos[i * 3 + a] += h.d[i * 3 + a] * h.sc;
-  const keep = [];
-  const ix = base.index.array;
-  for (let i = 0; i < ix.length; i += 3) {
-    const v = ix[i];
-    if (v >= h.cab ? !fit.barba : v >= h.n ? !fit.cachos : true) keep.push(v, ix[i + 1], ix[i + 2]);
-  }
-  g.setIndex(keep);
+  const shown = (ix) => {
+    const keep = [];
+    for (let i = 0; i < ix.length; i += 3) {
+      const v = ix[i];
+      if (v >= h.cab ? !fit.barba : v >= h.n ? !fit.cachos : true) keep.push(v, ix[i + 1], ix[i + 2]);
+    }
+    return new THREE.BufferAttribute(new Uint16Array(keep), 1);
+  };
+  g.setIndex(shown(base.index.array));
   g.boundingSphere = base.boundingSphere;
-  headCache.set(key, g);
-  return g;
+  const pair = [g, light ? reindex(g, shown(light.index.array)) : null];
+  headCache.set(key, pair);
+  return pair;
 }
 
 const texCache = new Map();
@@ -130,39 +196,66 @@ const meshTex = () => {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 };
-const swatTex = () => canvasTex('swat', 512, 128, (x) => {
-  x.fillStyle = '#e9ecef'; x.font = '900 104px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('S.W.A.T.', 256, 68, 490);
+const swatTex = (text = 'S.W.A.T.') => canvasTex(text, 512, 128, (x) => {
+  x.fillStyle = '#e9ecef'; x.font = '900 118px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, 256, 68, 490);
 });
+const labelMat = (text) => shared(`sigla${text}`, () => std({ map: swatTex(text), roughness: 0.7, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
 
-function kitMaterial(part, hex) {
-  const std = (o) => new THREE.MeshStandardMaterial(o);
+const kitMaterial = (part, hex) => shared(`kit${part}|${hex}`, () => makeKitMaterial(part, hex));
+function makeKitMaterial(part, hex) {
   const [name, kind] = part.split('_');
-  const cloth = name === 'balaclava' || name === 'fleece' || name === 'tela';
+  const fabric = name === 'balaclava' || name === 'fleece' || name === 'tela';
   if (kind === 'g') return std({ color: 0x20282e, roughness: 0.08, metalness: 0.2, transparent: true, opacity: name === 'gas' ? 0.42 : 0.3, depthWrite: false, side: THREE.DoubleSide });
-  if (kind === 's') return std({ map: swatTex(), roughness: 0.7, transparent: true, alphaTest: 0.35 });
+  if (kind === 's') return labelMat('S.W.A.T.');
   if (kind === 'm') return std({ map: meshTex(), vertexColors: true, roughness: 0.95 });
   const color = new THREE.Color(kind === 'p' || name === 'gas' ? 0x2b2d31 : hex);
   if (hex === 0x18191c && kind === 'c' && name !== 'gas') color.setHex(0x232529); // preto com relevo legível
   if (kind === 'c') color.multiplyScalar(1.3); // a oclusão gravada nos vértices vai até 1/1,3
-  return std({ color, vertexColors: true, roughness: cloth ? 0.96 : 0.58, metalness: cloth ? 0 : 0.08 });
+  return std({ color, vertexColors: true, roughness: fabric ? 0.96 : 0.58, metalness: fabric ? 0 : 0.08 });
 }
 
 const BONES = ['pel', 'upp', 'aim', 'head', 'thL', 'shL', 'ftL', 'thR', 'shR', 'ftR'];
 const _d = new THREE.Vector3(), _h = new THREE.Vector3(), _a = new THREE.Vector3(), _k = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion();
 
+const GUN = { r: [0.096, 1.448, -0.392], p: [0.055, 1.455, -0.49] };
+const _n = new THREE.Vector3();
+const SQUARE = { upp: 0.663, pel: 0.314 }; // desfaz a postura de tiro: peito e quadril de frente
+const CRIM = [0x3a3c41, 0x3d3a34, 0x2f3947]; // moletons da Crakem
+
+// Silhueta de reserva, só enquanto o modelo não chega.
+let standIn = null;
+function placeholder() {
+  if (!standIn) standIn = new THREE.CapsuleGeometry(0.24, 1.3, 4, 10).translate(0, 0.89, 0);
+  return new THREE.Mesh(standIn, cloth(0x2a2d31));
+}
+
 export class HeroModel {
-  constructor(color, look) {
+  // style (modo história): { kind: 'swat' | 'crim' | 'civil', leader, marksman, shirt, pants }
+  constructor(color, look, style = null) {
     this.root = new THREE.Group();
     this.body = new THREE.Group();
     this.root.add(this.body);
     this.color = color;
+    this.style = style;
+    this.kind = style ? style.kind : 'soldado';
+    look = look ? { ...look } : { ...defaultLook('Jogador'), head: 'tatico', face: 'balaclava' };
+    if (this.kind !== 'soldado') {
+      const v = Math.random();
+      Object.assign(look, { hero: 'none', swat: false, head: 'none', face: 'none' });
+      if (this.kind === 'swat') Object.assign(look, { ...defaultLook(`swat${v}`), head: 'tatico', face: 'balaclava', gear: 'g1', swat: true });
+      if (this.kind === 'crim') Object.assign(look, { ...defaultLook(`crim${v}`), face: style.leader ? 'none' : 'balaclava', gear: 'g1' }, style.leader ? { rosto: 'm2', hair: 'raspado', hairColor: 'h1' } : null);
+    }
     this.look = look;
+    this.hero = this.kind === 'soldado' && look.hero === 'comandante';
     this.ready = false;
     this.phase = Math.random() * 6;
     this.move = 0;
     this.deathT = 0;
+    this.poseT = 0;
     this.deathSide = Math.random() < 0.5 ? -1 : 1;
+    this.lod = []; // pares [peça completa, peça leve]
+    this.far = false;
     // a arma existe desde já: a origem do tiro não depende do carregamento
     this.aim = new THREE.Group();
     this.aim.position.set(0, 1.42, -0.03);
@@ -170,23 +263,62 @@ export class HeroModel {
     this.gunHolder = new THREE.Group();
     this.aim.add(this.gunHolder);
     this.gun = null;
-    this.setGrip('r', { r: [0.096, 1.448, -0.392], p: [0.055, 1.455, -0.49] });
+    this.gunPos = GUN;
+    this.setGrip(this.kind === 'civil' ? 'b' : 'r');
     const worn = this.worn = [look.head, look.face === 'tela' ? 'balaclava' : null, look.face].filter((k) => FIT[k]);
-    // sem o arquivo dos equipamentos, o personagem aparece de cabeça descoberta
-    const kit = worn.length ? loadKit().catch((e) => { console.warn('Equipamentos: modelo não carregou', e); return null; }) : null;
-    this.whenReady = Promise.all([loadHero(), kit]).then(([d, k]) => { this.build(d, k); return true; }).catch((e) => { console.warn('Comandante: modelo não carregou', e); return false; });
+    this.whenReady = this.load(worn.length > 0);
   }
 
-  setGrip(k, gun) {
+  async load(gear) {
+    const street = this.kind === 'crim' || this.kind === 'civil';
+    const face = this.hero ? 'comandante' : this.look.rosto || 'm1';
+    // conexão lenta: a silhueta aparece até o corpo chegar, para ninguém ficar invisível
+    const wait = setTimeout(() => this.showTemp(), 250);
+    for (let n = 0; ; n++) {
+      try {
+        const [corpo, civis, head, tex, kit] = await Promise.all([
+          bin('corpo'), street ? bin('civis') : null, bin(this.hero ? 'comandante' : 'rostos'), skinTex(face),
+          // sem o arquivo dos equipamentos, o personagem aparece de cabeça descoberta
+          gear ? bin('kit').catch((e) => { console.warn('Equipamentos: modelo não carregou', e); return null; }) : null,
+        ]);
+        this.build(corpo, civis, head, tex, kit, face);
+        clearTimeout(wait);
+        if (this.temp) { this.body.remove(this.temp); this.temp = null; }
+        return true;
+      } catch (e) {
+        console.warn('Personagem: modelo não carregou', e);
+        this.showTemp();
+        if (n >= 5) return false;
+        await new Promise((r) => { setTimeout(r, 1500 * (n + 1)); });
+      }
+    }
+  }
+
+  showTemp() {
+    if (this.temp || this.ready) return;
+    this.temp = placeholder();
+    this.body.add(this.temp);
+  }
+
+  // braços: r (fuzil), p (pistola ou lâmina), u (mãos ao alto), c (algemado), b (soltos)
+  setGrip(k) {
     this.grip = k;
-    if (gun) this.gunPos = gun;
     const g = this.gunPos[k];
-    this.gunHolder.position.set(g[0], g[1] - 1.42, g[2] + 0.03);
-    if (this.arms) for (const [key, list] of Object.entries(this.arms)) for (const m of list) m.visible = key === k;
+    if (g) this.gunHolder.position.set(g[0], g[1] - 1.42, g[2] + 0.03);
+    this.gunHolder.visible = !!g;
+    this.showParts();
   }
 
-  build({ meta, geo, headMat, gearMat }, kit) {
-    const J = this.J = Object.fromEntries(Object.entries(meta.j).map(([k, v]) => [k, V(v)]));
+  showParts() {
+    for (const [hi, lo, arm] of this.lod) {
+      const on = !arm || arm === this.grip;
+      hi.visible = on && !(lo && this.far);
+      if (lo) lo.visible = on && this.far;
+    }
+  }
+
+  build(corpo, civis, head, tex, kit, face) {
+    const J = this.J = Object.fromEntries(Object.entries(corpo.meta.j).map(([k, v]) => [k, V(v)]));
     const b = this.b = {};
     for (const n of BONES) b[n] = n === 'aim' ? this.aim : new THREE.Object3D();
     b.pel.position.set(0, 0.95, 0.05);
@@ -194,17 +326,12 @@ export class HeroModel {
     b.head.position.copy(J.neck);
     for (const s of ['L', 'R']) { b[`th${s}`].position.copy(J[`hip${s}`]); b[`sh${s}`].position.copy(J[`knee${s}`]); b[`ft${s}`].position.copy(J[`ank${s}`]); }
     this.rest = Object.fromEntries(BONES.map((n) => [n, b[n].position.clone()]));
-    this.restAim = new THREE.Vector3(0, 1.42, -0.03);
-    this.rest.aim = this.restAim;
+    this.rest.aim = new THREE.Vector3(0, 1.42, -0.03);
     for (const n of BONES) if (n !== 'aim') this.body.add(b[n]);
     // matriz inversa de repouso: os ossos nascem sem rotação
     const inv = BONES.map((n) => new THREE.Matrix4().makeTranslation(-this.rest[n].x, -this.rest[n].y, -this.rest[n].z));
     this.skeleton = new THREE.Skeleton(BONES.map((n) => b[n]), inv);
-    const fabric = new THREE.MeshStandardMaterial({ map: camoTexture(this.look.camo), roughness: 0.95 });
-    this.fabric = fabric;
-    const vest = new THREE.MeshStandardMaterial({ color: new THREE.Color(this.color).multiplyScalar(0.62), roughness: 0.85 });
-    const mesh = (g, m) => {
-      const src = typeof g === 'string' ? geo[g] : g;
+    const mesh = (src, m) => {
       const s = new THREE.SkinnedMesh(src, m);
       s.boundingSphere = src.boundingSphere;
       s.castShadow = true;
@@ -212,22 +339,77 @@ export class HeroModel {
       this.body.add(s);
       return s;
     };
-    mesh('calca', fabric); mesh('colete', vest); mesh('equip', gearMat); mesh(kit ? fittedHead(geo.cabeca, kit.meta.head, this.worn) : geo.cabeca, headMat);
-    if (kit) this.wear(kit, mesh);
-    this.arms = { r: [mesh('gandola_r', fabric), mesh('luvas_r', gearMat)], p: [mesh('gandola_p', fabric), mesh('luvas_p', gearMat)] };
+    const pair = (src, lo, m, arm = null) => {
+      const p = [mesh(src, m), lo ? mesh(lo, m) : null, arm];
+      this.lod.push(p);
+      return p;
+    };
+    const part = (file, name, m, arm) => pair(file.geo[name], file.geo[`${name}~`], m, arm);
+    const { look, style } = this;
+    const c = lookColors(look);
+    const st = style || {};
+    if (this.kind === 'soldado' || this.kind === 'swat') {
+      const swat = this.kind === 'swat';
+      const fabric = swat ? cloth(0x27313f) : camo(look.camo);
+      const gear = swat ? gearMat(0x6a7078) : gearMat();
+      part(corpo, 'calca', fabric);
+      part(corpo, 'colete', swat ? cloth(0x1b1f25) : cloth(this.color, 0.72));
+      part(corpo, 'equip', gear);
+      if (look.swat && !this.hero) part(corpo, 'sigla', labelMat('SWAT'));
+      else { part(corpo, 'mochila', gear); if (this.hero) part(corpo, 'antena', gear); }
+      for (const k of ['r', 'p']) { part(corpo, `gandola_${k}`, fabric, k); part(corpo, `luvas_${k}`, gear, k); }
+    } else {
+      const crim = this.kind === 'crim';
+      part(civis, 'jeans', cloth(st.pants || [0x3c4d6b, 0x2c3340, 0x4a4a46][Math.floor(Math.random() * 3)], 1.25));
+      part(civis, 'tenis', gearMat());
+      if (crim) {
+        const top = st.leader ? 'jaqueta' : 'moletom';
+        const m = st.leader ? cloth(0x7a1c1c) : cloth(CRIM[Math.floor(Math.random() * CRIM.length)]);
+        for (const k of ['r', 'p', 'u', 'c']) {
+          part(civis, `${top}_${k}`, m, k);
+          part(civis, `faixa_${k}`, gearMat(), k);
+          part(k === 'u' || k === 'c' ? civis : corpo, `luvas_${k}`, gearMat(), k);
+        }
+        // o atirador usa colete vermelho; os demais, bandoleira de carregadores
+        if (st.marksman) part(civis, 'colete', cloth(0xb8242c)); else if (!st.leader) part(civis, 'rig', gearMat());
+      } else {
+        for (const k of ['b', 'c']) { part(civis, `camisa_${k}`, cloth(st.shirt || 0x8a9bb0), k); part(civis, `maos_${k}`, shared(`mao${c.skin}`, () => std({ color: c.skin, vertexColors: true, roughness: 0.65 })), k); }
+      }
+      part(civis, 'algema', shared('algema', () => std({ vertexColors: true, roughness: 0.3, metalness: 0.8 })), 'c');
+    }
+    // cabeça: com capacete ou máscara, orelhas, cabelo e barba se acomodam
+    const hn = this.hero ? 'cabeca' : `rosto_${face}`;
+    const hg = [head.geo[hn], head.geo[`${hn}~`]];
+    const fit = this.hero ? kit && kit.meta.head : head.meta.heads[face];
+    const skin = this.hero ? shared('comandante', () => std({ map: tex, roughness: 0.68, side: THREE.DoubleSide })) : skinMat(tex, face, c);
+    pair(...(kit && fit ? fittedHead(face, ...hg, fit, this.worn) : hg), skin);
+    if (!this.hero) for (const h of this.hairParts(kit)) part(head, `cab_${h}`, hairMat(c.hair));
+    if (kit) this.wear(kit, part);
     this.len = {};
     for (const s of ['L', 'R']) this.len[s] = [J[`hip${s}`].distanceTo(J[`knee${s}`]), J[`knee${s}`].distanceTo(J[`ank${s}`])];
-    this.setGrip(this.grip, meta.gun);
+    this.gunPos = corpo.meta.gun;
+    this.setGrip(this.grip);
     this.ready = true;
   }
 
+  // Cabelo solto aparece inteiro sem capacete; sob capacete aberto, só o rabo de cavalo e as tranças.
+  hairParts(kit) {
+    const { hair } = this.look;
+    const cover = kit ? this.worn : [];
+    if (cover.some((w) => w === 'fleece' || w === 'balaclava' || w === 'antidist')) return [];
+    const tail = { rabo: 'rabo_b', trancas: 'trancas_b', coque: 'coque_b' }[hair];
+    if (cover.includes('tatico') || cover.includes('classico')) return tail && hair !== 'coque' ? [tail] : [];
+    if (hair === 'raspado') return [];
+    return tail ? ['preso', tail] : [['curto', 'topete', 'cacheado', 'longo'].includes(hair) ? hair : 'curto'];
+  }
+
   // veste capacete, capuz e máscaras; acompanham a cabeça e a gola segue o tronco
-  wear(kit, mesh) {
+  wear(kit, add) {
     const hex = lookColors(this.look).gear;
     for (const part of Object.keys(kit.geo)) {
       const [name, kind] = part.split('_');
-      if (!this.worn.includes(name) || (kind === 's' && !this.look.swat)) continue;
-      const m = mesh(kit.geo[part], kitMaterial(part, hex));
+      if (part.endsWith('~') || !this.worn.includes(name) || (kind === 's' && !this.look.swat)) continue;
+      const [m] = add(kit, part, kitMaterial(part, hex));
       if (kind === 'g' || kind === 's') m.castShadow = false;
     }
   }
@@ -243,7 +425,8 @@ export class HeroModel {
     if (t === 'gauntlet') this.gun.group.position.set(-0.055, 0, 0.1);
     this.gun.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.gunHolder.add(this.gun.group);
-    this.setGrip(blade || t === 'gauntlet' || def.slot === 'secondary' ? 'p' : 'r');
+    this.armed = blade || t === 'gauntlet' || def.slot === 'secondary' ? 'p' : 'r';
+    if (this.gunPos[this.grip]) this.setGrip(this.armed);
   }
 
   swing() { this.swingT = 0; }
@@ -277,14 +460,10 @@ export class HeroModel {
     const r = this.root;
     r.position.copy(c.pos);
     r.rotation.y = c.yaw;
-    if (!c.alive) {
-      this.deathT = Math.min(1, this.deathT + dt * 3);
-      const e = 1 - Math.pow(1 - this.deathT, 3);
-      this.body.rotation.x = e * (Math.PI / 2 - 0.05);
-      this.body.rotation.z = e * 0.25 * this.deathSide;
-      this.body.position.y = e * 0.16;
-      return;
-    }
+    // de longe, as peças leves bastam
+    const far = !c.near && r.position.distanceTo(HeroModel.eye) * HeroModel.zoom > (this.far ? 11 : 12.5);
+    if (far !== this.far) { this.far = far; this.showParts(); }
+    if (!c.alive) { this.fall(dt); return; }
     this.deathT = 0;
     this.body.rotation.set(0, 0, 0);
     this.body.position.y = 0;
@@ -297,6 +476,13 @@ export class HeroModel {
     }
     const pitch = c.pitch;
     if (!this.ready) { this.aim.rotation.set(pitch, 0, 0); return; }
+    // braços de acordo com a situação: armado, mãos ao alto, algemado ou soltos
+    const pose = c.pose || null;
+    const kneel = pose === 'cuffed' || pose === 'kneel';
+    const grip = kneel ? 'c' : pose === 'surrender' ? 'u' : this.kind === 'civil' ? 'b' : this.armed || 'r';
+    if (grip !== this.grip) this.setGrip(grip);
+    if (!this.gunPos[grip]) { this.unarmed(dt, c, kneel); return; }
+    this.poseT = 0;
 
     const b = this.b, J = this.J, R = this.rest, ct = c.crouchT;
     const speed = Math.hypot(c.vel.x, c.vel.z);
@@ -311,9 +497,9 @@ export class HeroModel {
     const lean = ct * 0.16 + mv * 0.05;
 
     b.pel.position.copy(R.pel); b.pel.position.y -= drop;
-    b.pel.rotation.x = -lean * 0.4;
+    b.pel.rotation.set(-lean * 0.4, 0, 0);
     b.upp.position.copy(b.pel.position);
-    b.upp.rotation.x = -lean - pitch * -0.12;
+    b.upp.rotation.set(-lean - pitch * -0.12, 0, 0);
     // cabeça e braços acompanham o tronco e a mira
     _p.copy(R.aim).sub(R.upp).applyQuaternion(b.upp.quaternion).add(b.upp.position);
     b.aim.position.copy(_p);
@@ -336,4 +522,75 @@ export class HeroModel {
       this.leg(s, hip, ank, -lift * 0.35);
     }
   }
+  // Tronco, cabeça e braços sem arma: de frente, com a postura de tiro desfeita.
+  square(k, lean, nod) {
+    const b = this.b, R = this.rest;
+    b.pel.rotation.set(lean * 0.4, SQUARE.pel * k, 0);
+    b.upp.position.copy(b.pel.position);
+    b.upp.rotation.set(lean, SQUARE.upp * k, 0);
+    b.aim.position.copy(_p.copy(R.aim).sub(R.upp).applyQuaternion(b.upp.quaternion).add(b.upp.position));
+    b.aim.quaternion.copy(b.upp.quaternion);
+    b.head.position.copy(_p.copy(R.head).sub(R.upp).add(_n.set(-0.004, 0, 0.02).multiplyScalar(k)) // a cabeça recua da mira para o centro da gola
+      .applyQuaternion(b.upp.quaternion).add(b.upp.position));
+    b.head.rotation.set(nod, 0, 0);
+  }
+
+  // Rendido (de pé, mãos ao alto), ajoelhado com as mãos para trás ou andando com os braços soltos.
+  unarmed(dt, c, kneel) {
+    const b = this.b, J = this.J, R = this.rest;
+    this.poseT = dt ? Math.min(1, this.poseT + dt * 2.6) : 1;
+    const e = this.poseT * this.poseT * (3 - 2 * this.poseT);
+    const down = this.kneelT = damp(this.kneelT || 0, kneel ? 1 : 0, 7, dt || 1);
+    const speed = Math.hypot(c.vel.x, c.vel.z);
+    this.move = damp(this.move, Math.min(1, speed / 3.2), 9, dt);
+    const mv = this.move * (1 - down);
+    this.phase += dt * (2.6 + speed * 1.55) * Math.min(1, speed);
+    this.breath = (this.breath || 0) + dt;
+    b.pel.position.copy(R.pel);
+    b.pel.position.y -= down * 0.43 + mv * 0.03 + Math.abs(Math.sin(this.phase)) * 0.02 * mv;
+    this.square(e, -0.05 * mv - down * 0.1 + Math.sin(this.breath * 1.7) * 0.008, (c.pitch || 0) * 0.4 - down * 0.28);
+    const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+    const dx = speed > 0.05 ? (c.vel.x * cs - c.vel.z * sn) / speed : 0;
+    const dz = speed > 0.05 ? (c.vel.x * sn + c.vel.z * cs) / speed : 0;
+    const stride = Math.min(0.32, 0.12 + speed * 0.055) * mv;
+    for (const s of ['L', 'R']) {
+      const sd = s === 'R' ? 1 : -1;
+      const ph = this.phase + (s === 'L' ? 0 : Math.PI);
+      const hip = this[`_hip${s}`] || (this[`_hip${s}`] = new THREE.Vector3());
+      const ank = this[`_ank${s}`] || (this[`_ank${s}`] = new THREE.Vector3());
+      hip.copy(J[`hip${s}`]).sub(R.pel).applyQuaternion(b.pel.quaternion).add(b.pel.position);
+      const a0 = J[`ank${s}`];
+      ank.set(sd * 0.12 + dx * Math.sin(ph) * stride, a0.y, lerp(a0.z, 0.05 + sd * 0.03, e) + dz * Math.sin(ph) * stride);
+      const lift = Math.max(0, -Math.cos(ph)) * mv;
+      ank.y += lift * 0.12;
+      ank.x = lerp(ank.x, sd * 0.13, down);
+      ank.y = lerp(ank.y, 0.1, down);
+      ank.z = lerp(ank.z, 0.4, down);
+      this.leg(s, hip, ank, -lift * 0.35 - down * 1.25);
+    }
+  }
+
+  // Queda: o corpo tomba de costas, os joelhos dobram e a cabeça cai para o lado.
+  fall(dt) {
+    this.deathT = Math.min(1, this.deathT + dt * 2.6);
+    const e = 1 - Math.pow(1 - this.deathT, 3);
+    const s0 = this.deathSide;
+    this.body.rotation.x = e * (Math.PI / 2 - 0.03);
+    this.body.rotation.z = e * 0.12 * s0;
+    this.body.position.y = e * 0.17;
+    if (!this.ready) return;
+    const b = this.b, J = this.J, R = this.rest;
+    b.head.rotation.set(-0.25 * e, 0.5 * e * s0, 0.25 * e * s0);
+    if (this.gunPos[this.grip]) b.aim.rotation.set(-0.75 * e, 0.25 * e * s0, 0);
+    for (const s of ['L', 'R']) {
+      const hip = this[`_hip${s}`] || (this[`_hip${s}`] = new THREE.Vector3());
+      const ank = this[`_ank${s}`] || (this[`_ank${s}`] = new THREE.Vector3());
+      hip.copy(J[`hip${s}`]).sub(R.pel).applyQuaternion(b.pel.quaternion).add(b.pel.position);
+      const sd = s === 'R' ? 1 : -1, bent = sd === s0 ? 1 : 0.25;
+      ank.set(J[`ank${s}`].x + sd * 0.1 * e, J[`ank${s}`].y + 0.2 * bent * e, lerp(J[`ank${s}`].z, 0.06, e));
+      this.leg(s, hip, ank, -0.5 * e);
+    }
+  }
 }
+HeroModel.eye = new THREE.Vector3(); // posição e zoom da câmera, atualizados por main.js
+HeroModel.zoom = 1;

@@ -48,13 +48,13 @@ export class WeaponPreview {
     if (!entry) {
       for (const [k, v] of this.models) if (k.startsWith('char|')) { this.models.delete(k); if (this.current === v) { this.pivot.remove(v.wrap); this.current = null; } }
       const ch = makeCharacter(color, look);
-      ch.update(0, { pos: new THREE.Vector3(), yaw: 0, pitch: 0, alive: true, vel: new THREE.Vector3(), crouchT: 0 });
+      ch.update(0, { pos: new THREE.Vector3(), yaw: 0, pitch: 0, alive: true, near: true, vel: new THREE.Vector3(), crouchT: 0 });
       if (ch.whenReady) ch.setWeapon(WEAPONS.kestrel); // o corpo pronto já segura a arma
       const wrap = new THREE.Group();
       ch.root.rotation.y = -Math.PI / 2; // de frente para a câmera
       wrap.add(ch.root);
       wrap.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
-      if (ch.whenReady) ch.whenReady.then(() => { ch.update(0, { pos: new THREE.Vector3(), yaw: 0, pitch: 0, alive: true, vel: new THREE.Vector3(), crouchT: 0 }); ch.root.rotation.y = -Math.PI / 2; ch.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); if (this.onReady) this.onReady(); });
+      if (ch.whenReady) ch.whenReady.then(() => { ch.update(0, { pos: new THREE.Vector3(), yaw: 0, pitch: 0, alive: true, near: true, vel: new THREE.Vector3(), crouchT: 0 }); ch.root.rotation.y = -Math.PI / 2; ch.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); if (this.onReady) this.onReady(); });
       entry = { wrap, size: new THREE.Vector3(0.7, 1.9, 0.7), char: true, model: ch };
       this.models.set(key, entry);
     }

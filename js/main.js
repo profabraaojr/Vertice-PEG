@@ -14,6 +14,7 @@ import { AudioEngine } from './audio.js';
 import { Input } from './input.js';
 import { Effects } from './effects.js';
 import { ViewModel } from './viewmodel.js';
+import { HeroModel, preloadCharacters } from './hero.js';
 import { HUD } from './hud.js';
 import { Game } from './game.js';
 import { Menu } from './menu.js';
@@ -530,6 +531,8 @@ class App {
     if (this.menu.current === 'screen-loadout') this.menu.tickPreview(dt);
     if (this.menu.current === 'screen-profile') this.menu.tickProfile(dt);
 
+    HeroModel.eye.copy(this.camera.position);
+    HeroModel.zoom = Math.tan((this.camera.fov * Math.PI) / 360) / 0.7;
     const r = this.renderer;
     r.clear();
     r.toneMappingExposure = this.map.exposure * (this.nv ? 4.5 : 1);
@@ -545,6 +548,7 @@ class App {
     if (!this.loaded) {
       this.loaded = true;
       document.getElementById('loading').classList.add('done');
+      preloadCharacters(); // os corpos já ficam prontos antes da primeira partida
     }
   }
 }
