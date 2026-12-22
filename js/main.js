@@ -218,6 +218,7 @@ class App {
     }
     this.map.interiorLights.forEach((l) => { l.visible = q.lights; });
     this.effects.density = q.particles;
+    this.effects.gore = settings.gore;
     if (!this.game.active) this.game.currentFov = settings.fov;
     this.hud.applySettings();
     this.applyAudio();

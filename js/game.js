@@ -6,6 +6,7 @@ import { ScopeView } from './scope.js';
 import { Wind, Windsock, WindIndicator, WINDSOCK_SPOTS, windDeflect, dropDeflect } from './wind.js';
 import { Player } from './player.js';
 import { Bot } from './bot.js';
+import { planDeath } from './mortes.js';
 import { LaserDot } from './pecas.js';
 import { randomFit } from './acessorios.js';
 import { TEAMS, FFA_COLORS, BOT_NAMES, WEAPONS, PRIMARY_IDS, SECONDARY_IDS, MELEE_IDS, safePrimary } from './config.js';
@@ -531,6 +532,7 @@ export class Game {
         if (def.beam) this.effects.energyHit(_end, d); else this.effects.blood(_end, d, h.part === 'head');
         this.fxRecordEnd(_end, 2, null, null);
         if (!h.c.isPlayer && this.listenerPos.distanceToSquared(_end) < 900) this.audio.fleshHit(_end);
+        h.c.hitAt = { x: _end.x, y: _end.y, z: _end.z };
         this.applyDamage(h.c, dmg, shooter, h.part, d, def);
       } else {
         this.effects.blood(_end, d, false);
@@ -809,11 +811,14 @@ export class Game {
     }
     if (killed) {
       victim.health = 0;
-      this.kill(victim, attacker, def, part === 'head');
+      this.kill(victim, attacker, def, part === 'head', planDeath(this.world, victim, { dir, part, def, from: attacker && attacker.pos, hit: victim.hitAt }));
     }
+    victim.hitAt = null;
   }
 
-  kill(victim, attacker, def, headshot) {
+  kill(victim, attacker, def, headshot, plan) {
+    victim.death = plan;
+    this.effects.deaths.play(this, victim, plan);
     victim.alive = false;
     if (this.pickups) this.pickups.onDeath(victim);
     victim.deaths++;
@@ -825,7 +830,7 @@ export class Game {
       if (headshot) attacker.headshots++;
     }
     this.hud.killfeed(attacker, victim, def, headshot, this);
-    if (this.isHost) this.net.broadcast({ t: 'kf', a: attacker ? attacker.id : -1, v: victim.id, w: def ? def.id : null, hs: headshot ? 1 : 0 });
+    if (this.isHost) this.net.broadcast({ t: 'kf', a: attacker ? attacker.id : -1, v: victim.id, w: def ? def.id : null, hs: headshot ? 1 : 0, d: plan });
     if (attacker === this.player) this.audio.killConfirm();
     const mode = this.config.mode;
     if (victim.isPlayer) {
@@ -1013,9 +1018,19 @@ export class Game {
       }
     }
     this.hud.spectating(null);
-    const e = Math.min(1, dc.t / 1.2);
+    // primeiro a visão desaba com o corpo; depois a câmera sobe
+    const drop = Math.min(1, dc.t / 0.5), rise = Math.max(0, dc.t - 0.95);
+    if (rise <= 0) {
+      const D = p.death || { x: Math.sin(p.yaw), z: Math.cos(p.yaw), d: 1 }, f = drop * drop, side = D.x * Math.cos(p.yaw) - D.z * Math.sin(p.yaw);
+      cam.position.set(p.pos.x + D.x * 0.45 * f, p.pos.y + lerp(1.55, 0.28, f) + Math.max(0, Math.sin((dc.t - 0.5) * 14)) * 0.05 * Math.exp(-(Math.max(0, dc.t - 0.5)) * 9), p.pos.z + D.z * 0.45 * f);
+      forward(p.yaw, p.pitch * (1 - f) + 0.28 * f, _look);
+      cam.lookAt(_look.add(cam.position));
+      cam.rotateZ((side >= 0 ? -1 : 1) * 0.95 * f);
+      return;
+    }
+    const e = Math.min(1, rise / 1.2);
     const ease = 1 - Math.pow(1 - e, 3);
-    cam.position.set(p.pos.x, p.pos.y + lerp(1.5, 3.4, ease), p.pos.z);
+    cam.position.set(p.pos.x, p.pos.y + lerp(0.5, 3.4, ease), p.pos.z);
     cam.position.x += Math.sin(p.yaw) * ease * 1.5;
     cam.position.z += Math.cos(p.yaw) * ease * 1.5;
     const k = dc.killer;

@@ -1,6 +1,7 @@
 // Efeitos de mundo: partículas, traçantes, marcas de bala e clarões dos bots.
 import * as THREE from 'three';
 import { bulletHole, muzzleFlash } from './textures.js';
+import { DeathFx } from './mortes.js';
 import { rand } from './utils.js';
 
 const MAX_P = 900;
@@ -83,6 +84,8 @@ export class Effects {
   constructor(scene) {
     this.scene = scene;
     this.density = 1;
+    this.gore = 'completo'; // 'completo' | 'leve' | 'sem'
+    this.deaths = new DeathFx(this);
     this.soft = new Particles(scene, THREE.NormalBlending);
     this.glow = new Particles(scene, THREE.AdditiveBlending);
 
@@ -159,6 +162,7 @@ export class Effects {
   }
 
   clear() {
+    this.deaths.clear();
     for (const t of this.tracers) { t.active = false; t.mesh.visible = false; }
     for (const b of this.beams) { b.t = 0; b.core.visible = b.halo.visible = false; }
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -204,6 +208,11 @@ export class Effects {
         n.x * rand(0.5, 2) + rand(-0.8, 0.8), n.y * rand(0.5, 2) + rand(0.2, 1.2), n.z * rand(0.5, 2) + rand(-0.8, 0.8),
         rand(0.4, 0.9), rand(0.05, 0.12), dust[0], dust[1], dust[2], 0.55, 1.5, 2.5, 0.25);
     }
+    // lascas do reboco ou da madeira
+    if (mat !== 'metal') for (let i = 0; i < Math.round(5 * k); i++) {
+      this.soft.emit(p.x, p.y, p.z, n.x * rand(1, 3.5) + rand(-1.4, 1.4), n.y * rand(1, 3) + rand(0.4, 2.4), n.z * rand(1, 3.5) + rand(-1.4, 1.4),
+        rand(0.5, 0.9), rand(0.018, 0.04), dust[0] * 0.6, dust[1] * 0.6, dust[2] * 0.6, 1, 9.8, 0.3);
+    }
     const ns = Math.round((mat === 'metal' ? 9 : 4) * k);
     for (let i = 0; i < ns; i++) {
       this.glow.emit(p.x, p.y, p.z,
@@ -215,6 +224,10 @@ export class Effects {
 
   blood(p, dir, head = false) {
     const n = Math.round((head ? 16 : 9) * this.density);
+    if (this.gore === 'sem') { // sem sangue: só poeira da roupa
+      for (let i = 0; i < n / 2; i++) this.soft.emit(p.x, p.y, p.z, rand(-0.8, 0.8) - dir.x * 0.5, rand(0, 0.9), rand(-0.8, 0.8) - dir.z * 0.5, rand(0.3, 0.6), rand(0.06, 0.12), 0.72, 0.7, 0.66, 0.45, 0.4, 2.5, 0.3);
+      return;
+    }
     for (let i = 0; i < n; i++) {
       this.soft.emit(p.x, p.y, p.z,
         dir.x * rand(0.5, 2.5) + rand(-1, 1), dir.y * rand(0.5, 2) + rand(-0.4, 1.4), dir.z * rand(0.5, 2.5) + rand(-1, 1),
@@ -303,6 +316,7 @@ export class Effects {
   }
 
   update(dt) {
+    this.deaths.update(dt);
     this.soft.update(dt);
     this.glow.update(dt);
     for (const t of this.tracers) {

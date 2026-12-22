@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Proxy } from './remote.js';
 import { Player } from './player.js';
+import { cleanDeath } from './mortes.js';
 import { cleanFits } from './acessorios.js';
 import { TEAMS, WEAPONS, safePrimary, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS } from './config.js';
 import { HeavyPickups } from './ordnance.js';
@@ -403,6 +404,8 @@ export function installCoop(Game) {
       case 'kf': {
         const a = this.byId(msg.a), v = this.byId(msg.v);
         if (v) this.hud.killfeed(a, v, WEAPONS[msg.w], !!msg.hs, this);
+        const plan = v && cleanDeath(msg.d);
+        if (plan) { v.death = plan; this.effects.deaths.play(this, v, plan); }
         break;
       }
       case 'ann':

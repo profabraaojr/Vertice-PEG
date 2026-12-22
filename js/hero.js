@@ -12,6 +12,7 @@
 //
 // O esqueleto é plano: os ossos são filhos diretos de `body`, e as pernas usam cinemática inversa,
 // com os pés presos ao chão. Sem rede, uma silhueta simples ocupa o lugar até o modelo chegar.
+import { fallPose, standUp } from './mortes.js';
 import * as THREE from 'three';
 import { buildGun } from './guns.js';
 import { camoTexture, lookColors, defaultLook } from './profiles.js';
@@ -252,7 +253,6 @@ const HOLD = {
 };
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _e = new THREE.Euler();
 const _inv = new THREE.Matrix4(), _sh = new THREE.Vector3(), _el = new THREE.Vector3(), _wr = new THREE.Vector3(), _v = new THREE.Vector3();
-const DEAD = { lowReady: true };
 const POLE = { L: new THREE.Vector3(-0.45, -0.9, 0.05), R: new THREE.Vector3(0.85, -0.55, 0.1) }; // para onde os cotovelos abrem
 
 // Silhueta de reserva, só enquanto o modelo não chega.
@@ -460,6 +460,7 @@ export class HeroModel {
     if (this.gunDef === def) return;
     this.gunDef = def;
     if (this.gun) this.gun.group.removeFromParent();
+    this.dropped = null;
     this.gun = buildGun(def, true);
     this.fists = def.model.type === 'gauntlet';
     const t = def.model.type;
@@ -506,7 +507,8 @@ export class HeroModel {
     // de longe, as peças leves bastam
     const far = !c.near && r.position.distanceTo(HeroModel.eye) * HeroModel.zoom > (this.far ? 11 : 12.5);
     if (far !== this.far) { this.far = far; this.showParts(); }
-    if (!c.alive) { this.fall(dt); return; }
+    if (!c.alive) { this.fallen = c; this.fall(dt); return; }
+    if (this.fallD) standUp(this, c);
     this.deathT = 0;
     this.body.rotation.set(0, 0, 0);
     this.body.position.y = 0;
@@ -713,27 +715,8 @@ export class HeroModel {
     }
   }
 
-  // Queda: o corpo tomba de costas, os joelhos dobram e a cabeça cai para o lado.
-  fall(dt) {
-    this.deathT = Math.min(1, this.deathT + dt * 2.6);
-    const e = 1 - Math.pow(1 - this.deathT, 3);
-    const s0 = this.deathSide;
-    this.body.rotation.x = e * (Math.PI / 2 - 0.03);
-    this.body.rotation.z = e * 0.12 * s0;
-    this.body.position.y = e * 0.17;
-    if (!this.ready) return;
-    const b = this.b, J = this.J, R = this.rest;
-    b.head.rotation.set(-0.25 * e, 0.5 * e * s0, 0.25 * e * s0);
-    if (this.gunPos[this.grip]) { b.aim.rotation.set(-0.75 * e, 0.25 * e * s0, 0); this.holdGun(dt, DEAD, this.grip); }
-    for (const s of ['L', 'R']) {
-      const hip = this[`_hip${s}`] || (this[`_hip${s}`] = new THREE.Vector3());
-      const ank = this[`_ank${s}`] || (this[`_ank${s}`] = new THREE.Vector3());
-      hip.copy(J[`hip${s}`]).sub(R.pel).applyQuaternion(b.pel.quaternion).add(b.pel.position);
-      const sd = s === 'R' ? 1 : -1, bent = sd === s0 ? 1 : 0.25;
-      ank.set(J[`ank${s}`].x + sd * 0.1 * e, J[`ank${s}`].y + 0.2 * bent * e, lerp(J[`ank${s}`].z, 0.06, e));
-      this.leg(s, hip, ank, -0.5 * e);
-    }
-  }
+  // Queda conforme o tiro recebido (mortes.js).
+  fall(dt) { fallPose(this, dt, this.fallen); }
 }
 HeroModel.eye = new THREE.Vector3(); // posição e zoom da câmera, atualizados por main.js
 HeroModel.zoom = 1;

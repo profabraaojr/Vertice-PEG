@@ -194,6 +194,12 @@ O uniforme em si (colete, cinto, coturnos, luvas e as cores da equipe) é igual 
 
 O apelido aparece no placar e no feed de eliminações e é o nome usado nas salas multijogador (um apelido recusado vira "Jogador N"). Os bots usam codinomes de bichos do Brasil (Raposa, Coruja, Jaguar…), com número quando há muitos ("Lobo 2"). No multijogador, a aparência de cada jogador é enviada aos outros.
 
+## Efeitos nas mortes
+
+(`js/mortes.js`) A queda depende do tiro: direção, parte atingida, arma e distância. Há cinco: tombar (de costas, de bruços ou de lado), ser arremessado (escopeta de perto, calibres pesados, explosão), ajoelhar e cair para a frente, desmontar no lugar (cabeça) e bater na parede e escorregar até sentar. O plano é decidido por quem calcula o dano e enviado aos demais na sala, então todos veem a mesma queda. A arma sai das mãos e cai no chão.
+
+Configurações → Gráficos → **Sangue nas mortes**: completo (borrifo, mancha na roupa, respingos e poça), leve (só o borrifo do impacto) ou sem sangue.
+
 ## Níveis e ranking TOP 100
 
 Cada partida concluída rende pontos: a missão cumprida vale a pontuação do relatório; o desafio do estande vale os pontos × 5, e o do dojô, os pontos; nas partidas (equipe ou mata-mata, contra bots ou no multijogador), cada eliminação vale 50, na cabeça mais 25, e a vitória 300. Missões falhadas, treino livre e partidas abandonadas não contam. Os pontos somam o **nível** (500 pontos para o nível 2, 2.000 para o 3, 4.500 para o 4…), salvo no aparelho e mostrado no menu e no fim de cada partida.

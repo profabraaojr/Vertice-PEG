@@ -366,6 +366,7 @@ export class Menu {
       this.syncSettings();
       this.app.toast(touch ? 'Controles de toque ativados.' : 'Modo PC ativado: teclado e mouse.');
     }));
+    $('set-gore').addEventListener('change', (e) => { settings.gore = e.target.value; saveSettings(); this.app.effects.gore = settings.gore; });
     $('set-bulletcam').addEventListener('change', (e) => { settings.bulletCam = e.target.value; saveSettings(); });
     $('set-quality').addEventListener('change', (e) => { settings.quality = e.target.value; this.app.applySettings(); saveSettings(); });
     $('set-ch-color').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
@@ -378,6 +379,7 @@ export class Menu {
     for (const [id, out, key, fmt] of this.ranges) { $(id).value = settings[key]; $(out).textContent = fmt(settings[key]); }
     for (const [id, key] of this.checks) $(id).checked = !!settings[key];
     $('set-quality').value = settings.quality;
+    $('set-gore').value = settings.gore;
     $('set-bulletcam').value = settings.bulletCam;
     const cm = ['auto', 'touch', 'pc'].includes(settings.controlMode) ? settings.controlMode : 'auto';
     $('set-control').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === cm));

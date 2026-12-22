@@ -255,6 +255,7 @@ export class BulletCam {
     const p = this.shot, g = this.g;
     g.effects.blood(p.end, p.dir, true);
     g.audio.fleshHit(p.end);
+    p.victim.hitAt = { x: p.end.x, y: p.end.y, z: p.end.z };
     g.applyDamage(p.victim, p.dmg, p.shooter, p.part, p.dir, p.def);
   }
 

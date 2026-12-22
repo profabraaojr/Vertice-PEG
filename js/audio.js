@@ -388,6 +388,17 @@ export class AudioEngine {
     this.tone(this.sfx, t, 0.2, 'sine', 90, 45, 0.5);
   }
 
+  // corpo no chão: baque surdo, tecido e o metal da arma
+  bodyFall(pos, power = 0.5) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, dest = this.out(pos);
+    this.tone(dest, t, 0.22, 'sine', 95, 42, 0.42 + power * 0.25);
+    this.noiseBurst(dest, t, 0.16, 'lowpass', 520, 0.4, 1, 120);
+    this.noiseBurst(dest, t + 0.05, 0.12, 'bandpass', 1500, 0.1, 0.8);
+    this.tone(dest, t + 0.11, 0.09, 'triangle', 1250, 720, 0.09);
+    this.noiseBurst(dest, t + 0.11, 0.05, 'highpass', 3000, 0.12);
+  }
+
   death() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
