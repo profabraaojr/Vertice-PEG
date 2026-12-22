@@ -374,6 +374,16 @@ export const WEAPONS = {
 export const PRIMARY_IDS = ['tempest', 'kestrel', 'albatroz', 'arraia', 'ratel', 'longinus', 'm82', 'svd', 'spectre', 'lr50', 'bulldog', 'fulgor'];
 // armas pesadas: aparecem no arsenal, mas só valem no modo história e no treino
 export const HEAVY_IDS = ['m134', 'rpg'];
+// equipamento da unidade nas missões e conferência do que o jogador escolheu (ids salvos podem ter mudado)
+export const STORY_KIT = { primary: 'kestrel', secondary: 'vp9', melee: 'katana' };
+export function storyKit(base, chosen) {
+  const d = { ...STORY_KIT, ...(base || {}) }, c = chosen || {};
+  return {
+    primary: PRIMARY_IDS.includes(c.primary) || HEAVY_IDS.includes(c.primary) ? c.primary : d.primary,
+    secondary: SECONDARY_IDS.includes(c.secondary) ? c.secondary : d.secondary,
+    melee: MELEE_IDS.includes(c.melee) ? c.melee : d.melee,
+  };
+}
 export const heavyAllowed = (mode) => mode === 'story' || mode === 'training';
 // arma pesada fora do modo história e do treino: volta para o rifle padrão
 export const safePrimary = (id, mode) => (WEAPONS[id] && WEAPONS[id].heavy && !heavyAllowed(mode) ? 'tempest' : id);

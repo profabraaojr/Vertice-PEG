@@ -65,7 +65,7 @@ export function saveSettings() {
 }
 
 export function resetSettings() {
-  const keep = { loadout: settings.loadout, match: settings.match, coop: settings.coop, nickname: settings.nickname, look: settings.look, story: settings.story, training: settings.training, xp: settings.xp, rankId: settings.rankId, rankSecret: settings.rankSecret, touchProfiles: settings.touchProfiles };
+  const keep = { loadout: settings.loadout, match: settings.match, coop: settings.coop, nickname: settings.nickname, look: settings.look, story: settings.story, storyLoadouts: settings.storyLoadouts, training: settings.training, xp: settings.xp, rankId: settings.rankId, rankSecret: settings.rankSecret, touchProfiles: settings.touchProfiles };
   Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), keep);
   saveSettings();
 }

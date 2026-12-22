@@ -124,8 +124,12 @@
             <p class="sb-controls" id="sb-controls"></p>
             <label class="opt" id="sb-diff-wrap"><span>Dificuldade</span>
               <div class="seg" id="sb-diff"><button data-v="recruta">Recruta</button><button data-v="soldado">Soldado</button><button data-v="veterano">Veterano</button></div></label>
-            <label class="opt" id="sb-wpn-wrap"><span>Arma principal</span>
-              <div class="seg" id="sb-wpn"><button data-v="">Padrão da missão</button><button data-v="m134">Ciclone R6</button><button data-v="rpg">Bazuca</button></div></label>
+            <div class="sb-arms" id="sb-wpn-wrap">
+              <h4>Armas da missão <em id="sb-wpn-tag"></em></h4>
+              <div class="sb-kit" id="sb-kit"></div>
+              <div class="sb-arms-foot"><button class="btn" data-action="loadout-story" id="sb-arms">Escolher armas</button><button class="btn hidden" data-action="story-kit-reset" id="sb-arms-reset">Usar o padrão</button></div>
+              <p class="sb-arms-note" id="sb-arms-note"></p>
+            </div>
             <p class="sb-best" id="sb-best"></p>
           </div>
         </div>

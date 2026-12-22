@@ -108,6 +108,8 @@ Regras comuns a todas as missões:
 - **Algemar e interagir:** aproxime-se e **segure E** (algemar, libertar refém, abrir o painel do artefato);
 - **Pontuação:** criminoso preso 400, rendido sem algemas 200, abatido 100, missão sem alarme 600, bônus de tempo; atirar em quem já se rendeu tira 500 ("uso excessivo da força"). Cada criminoso conta uma vez só; quem é morto depois de se render não vale os 100 pontos. Cada missão vale até três estrelas: a pontuação define o nível, e a terceira exige também proteção (sem excesso de força e sem agente caído) e conclusão dentro da meta de tempo. O melhor resultado fica salvo.
 
+**Armas:** cada missão tem o seu equipamento padrão, e em **Escolher armas** dá para levar qualquer arma do arsenal (principal, pistola e lâmina, inclusive a Ciclone R6 e a bazuca). A escolha fica guardada por missão e não altera o arsenal das partidas. Durante a missão, B (ou ARMAS) também troca.
+
 Detalhes de cada missão:
 
 1. **Resgate:** se o alarme soar, o resgate inteiro, até a viatura, precisa terminar em 90 segundos. Os reféns só avançam com o agente por perto. Falha se um refém for atingido pelo agente (explosões contam) ou se o tempo acabar.

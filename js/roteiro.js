@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { script, glide, orbit } from './cinema.js';
 import { cellToWorld as mapCell, PAD } from './map.js';
 import { Bot } from './bot.js';
+import { PRIMARY_IDS } from './config.js';
 
 const X = (c) => mapCell(c + PAD);
 const at = (cx, cy, y = 0) => [X(cx), y, X(cy)];
@@ -136,7 +137,9 @@ export function finale(m, prog) {
     { ...script([[C, got ? 'Falcão, pode descer. A operação está encerrada.' : 'Falcão, pode descer. Esta parte acabou. A caçada a Vugo continua.'], [F, got ? 'Entendido. Voltando para casa.' : 'Entendido. Ele é o próximo.']]),
       start() {
         falcao = new Bot({ id: 90, name: F, team: 'A', color: 0x1c2532, style: { kind: 'swat' } }, 'recruta');
-        falcao.setLoadout('longinus', 'vp9', false, 'katana');
+        const lo = g.player.loadout; // com as armas que o jogador levou
+        falcao.fits = g.player.fits;
+        falcao.setLoadout(PRIMARY_IDS.includes(lo.primary) ? lo.primary : 'longinus', lo.secondary, false, lo.melee);
         g.scene.add(falcao.model.root);
         falcao.spawnAt(m.player0.x, m.player0.z, Math.PI * 0.85);
         falcao.pos.y = g.player.pos.y;

@@ -9,7 +9,7 @@ import { Bot } from './bot.js';
 import { planDeath } from './mortes.js';
 import { LaserDot } from './pecas.js';
 import { randomFit } from './acessorios.js';
-import { TEAMS, FFA_COLORS, BOT_NAMES, WEAPONS, PRIMARY_IDS, SECONDARY_IDS, MELEE_IDS, safePrimary } from './config.js';
+import { TEAMS, FFA_COLORS, BOT_NAMES, WEAPONS, PRIMARY_IDS, SECONDARY_IDS, MELEE_IDS, safePrimary, storyKit } from './config.js';
 import { BulletCam } from './bulletcam.js';
 import { Ordnance, HeavyPickups } from './ordnance.js';
 import { settings } from './settings.js';
@@ -125,7 +125,11 @@ export class Game {
     const pTeam = mode === 'ffa' ? 'P' : room && mode === 'team' ? room.hostTeam : 'A';
     const story = mode === 'story';
     this.player = new Player({ id: 0, name: story ? AGENT.name : playerName(), team: pTeam, color: mode === 'ffa' ? FFA_COLORS[0] : TEAMS[pTeam].color });
-    if (story) this.player.setLoadout(this.config.storyWeapon || 'kestrel', 'vp9', false, 'katana'); // equipamento da unidade (ou arma pesada escolhida)
+    if (story) {
+      // equipamento da unidade ou as armas escolhidas para esta missão
+      const kit = storyKit(missionById(this.config.mission).kit, this.config.storyLoadout);
+      this.player.setLoadout(kit.primary, kit.secondary, false, kit.melee);
+    }
     else this.player.setLoadout(safePrimary(settings.loadout.primary, mode), settings.loadout.secondary, mode === 'training', settings.loadout.melee);
     if (mode === 'range') {
       // Centro de Treinamento: só o jogador, alvos de aço e bambus

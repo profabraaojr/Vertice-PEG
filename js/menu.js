@@ -1,7 +1,7 @@
 // Navegação entre telas, opções de partida, seleção de armas e configurações.
 import { settings, saveSettings, resetSettings } from './settings.js';
 import { OPTICS, MUZZLES, SLOTS, cleanFit, fitted } from './acessorios.js';
-import { WEAPONS, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS, MODE_INFO, weaponStats, TEAMS } from './config.js';
+import { WEAPONS, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS, MODE_INFO, weaponStats, TEAMS, storyKit } from './config.js';
 import { EMBEDDED, BLOCKED_MSG } from './net.js';
 import { MAPS, MAP_IDS } from './map.js';
 import { pwa, isStandalone, platform, promptInstall } from './pwa.js';
@@ -87,6 +87,8 @@ export class Menu {
       case 'loadout': this.openLoadout('main'); break;
       case 'loadout-from-play': this.openLoadout('play'); break;
       case 'loadout-ingame': this.openLoadout('ingame'); break;
+      case 'loadout-story': this.openLoadout('story'); break;
+      case 'story-kit-reset': if (settings.storyLoadouts) { delete settings.storyLoadouts[this.storySel]; saveSettings(); } this.openStory(); break;
       case 'loadout-confirm': this.confirmLoadout(); break;
       case 'settings': this.syncSettings(); this.show('screen-settings'); break;
       case 'controls': this.show('screen-controls'); break;
@@ -195,13 +197,14 @@ export class Menu {
   openLoadout(ctx) {
     this.loContext = ctx;
     const game = this.app.game;
-    this.loSel = ctx === 'ingame' && game.player ? { ...(game.pendingLoadout || game.player.loadout) } : { ...settings.loadout };
+    this.loSel = ctx === 'ingame' && game.player ? { ...(game.pendingLoadout || game.player.loadout) } : ctx === 'story' ? this.missionKit(this.storySel) : { ...settings.loadout };
     this.loFit = { ...(settings.loadout.fit || {}) };
     if (!this.loSel.melee) this.loSel.melee = 'katana';
     this.loFocus = this.loSel.primary;
     const btn = $('lo-confirm');
-    btn.textContent = ctx === 'play' ? 'Iniciar partida' : ctx === 'ingame' ? 'Equipar e voltar' : 'Salvar';
+    btn.textContent = ctx === 'play' ? 'Iniciar partida' : ctx === 'ingame' ? 'Equipar e voltar' : ctx === 'story' ? 'Usar nesta missão' : 'Salvar';
     let note = 'Escolha uma arma principal, uma pistola e uma lâmina. Abaixo da prévia, troque a mira e a boca do cano.';
+    if (ctx === 'story') note = `Armas para a missão ${missionById(this.storySel).n}, ${missionById(this.storySel).title}. A escolha fica guardada só para ela; miras e bocas do cano valem no jogo todo.`;
     if (ctx === 'ingame' && !game.canChangeLoadoutNow()) note = 'Fora da fase de preparação: a escolha valerá na próxima rodada.';
     else if (ctx === 'ingame' && game.config.mode === 'ffa') note = 'Nos primeiros segundos após renascer a troca é imediata; depois, vale no próximo renascimento.';
     $('loadout-note').textContent = note;
@@ -323,9 +326,20 @@ export class Menu {
   }
 
   confirmLoadout() {
-    settings.loadout = { ...this.loSel, fit: { ...this.loFit } };
+    // no modo história, a escolha pertence à missão e não mexe no arsenal das partidas
+    const g = this.app.game, sel = { primary: this.loSel.primary, secondary: this.loSel.secondary, melee: this.loSel.melee };
+    const mission = this.loContext === 'story' ? this.storySel : this.loContext === 'ingame' && g.config.mode === 'story' ? g.config.mission : null;
+    if (mission) {
+      settings.loadout = { ...settings.loadout, fit: { ...this.loFit } };
+      settings.storyLoadouts = { ...(settings.storyLoadouts || {}), [mission]: sel };
+      if (this.app.lastConfig && this.app.lastConfig.mission === mission) this.app.lastConfig.storyLoadout = sel; // vale ao repetir a missão
+    } else settings.loadout = { ...this.loSel, fit: { ...this.loFit } };
     saveSettings();
-    if (this.loContext === 'play') {
+    if (this.loContext === 'story') {
+      this.app.toast('Armas da missão salvas.');
+      this.back();
+      this.openStory();
+    } else if (this.loContext === 'play') {
       this.app.startMatch(this.matchConfig());
     } else if (this.loContext === 'ingame') {
       const msg = this.app.game.setPlayerLoadout(this.loSel.primary, this.loSel.secondary, this.loSel.melee);
@@ -646,12 +660,8 @@ export class Menu {
       b.classList.toggle('active', b.dataset.v === this.storyDiff);
       b.onclick = () => { this.storyDiff = b.dataset.v; this.openStory(); };
     });
-    // armas pesadas liberadas no modo história (substituem o rifle da missão)
     $('sb-wpn-wrap').classList.toggle('hidden', !m.ready);
-    $('sb-wpn').querySelectorAll('button').forEach((b) => {
-      b.classList.toggle('active', b.dataset.v === (this.storyWpn || ''));
-      b.onclick = () => { this.storyWpn = b.dataset.v; this.openStory(); };
-    });
+    this.renderKit(m);
     const pr = prog[m.id];
     $('sb-best').textContent = pr && pr.done ? `Melhor resultado: ${pr.best.toLocaleString('pt-BR')} pontos · ${starText(pr.stars)}${pr.run ? ` · ${DIFF[pr.run.diff] || ''}` : ''}` : 'Missão ainda não concluída.';
     $('sb-best').classList.toggle('none', !(pr && pr.done));
@@ -659,10 +669,37 @@ export class Menu {
     if (this.current !== 'screen-story') this.show('screen-story');
   }
 
+  missionKit(id) { return storyKit(missionById(id).kit, (settings.storyLoadouts || {})[id]); }
+
+  // armas que vão para a missão, com miniatura
+  renderKit(m) {
+    const kit = this.missionKit(m.id), own = !!(settings.storyLoadouts || {})[m.id];
+    this.loFit = { ...(settings.loadout.fit || {}) };
+    $('sb-wpn-tag').textContent = own ? 'escolhidas por você' : 'padrão da missão';
+    $('sb-arms-reset').classList.toggle('hidden', !own);
+    const box = $('sb-kit');
+    box.innerHTML = '';
+    for (const [slot, label] of [['primary', 'Principal'], ['secondary', 'Pistola'], ['melee', 'Lâmina']]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '<small></small><canvas></canvas><b></b>';
+      b.querySelector('small').textContent = label;
+      b.querySelector('b').textContent = WEAPONS[kit[slot]].name;
+      b.addEventListener('click', () => { this.app.audio.uiClick(); this.openLoadout('story'); });
+      box.appendChild(b);
+    }
+    const draw = () => box.querySelectorAll('canvas').forEach((cv, i) => { if (cv.clientWidth) this.app.preview.render(this.fitDef(kit[['primary', 'secondary', 'melee'][i]]), cv, 0.32, 0.1); });
+    this.app.preview.onGunReady = draw; // peças que terminam de carregar depois
+    requestAnimationFrame(draw);
+    const def = this.fitDef(kit.primary);
+    $('sb-arms-note').textContent = m.kind === 'sniper' && !def.zoom ? 'Nesta missão os alvos ficam a até 60 m. Uma arma com luneta facilita muito.'
+      : m.hostages && def.rocket ? 'Cuidado: explosão perto de um refém encerra a missão.' : m.civilians && def.rocket ? 'Cuidado: explosão perto de um civil encerra a missão.' : '';
+  }
+
   startStory() {
     const m = missionById(this.storySel || 'm1');
     if (!m || !m.ready) return;
-    this.app.startMatch({ mode: 'story', mission: m.id, map: m.map, difficulty: this.storyDiff || 'soldado', bots: 0, timeLimit: 0, scoreLimit: 0, rounds: 0, botsShoot: true, storyWeapon: this.storyWpn || '', intro: true });
+    this.app.startMatch({ mode: 'story', mission: m.id, map: m.map, difficulty: this.storyDiff || 'soldado', bots: 0, timeLimit: 0, scoreLimit: 0, rounds: 0, botsShoot: true, storyLoadout: this.missionKit(m.id), intro: true });
   }
 
   // ---------- encerramento e desempenho da campanha ----------

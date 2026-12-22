@@ -119,6 +119,7 @@ export const CAMPAIGN = [
     level: 3,
     controls: 'Botão direito (ou MIRA): luneta com 2 níveis de zoom · com a luneta, E dá voz de prisão a até 30 m.',
     stars: [2400, 3300],
+    kit: { primary: 'longinus' },
     perch: [14.5, 25.5],
     allyStart: [[29, 31], [31, 31], [30, 33]],
     evidence: [20.6, 2.2],
@@ -1203,9 +1204,6 @@ KINDS.sniper = {
   playerStart(m) { return { x: m.player0.x, z: m.player0.z, y: 2.7, yaw: Math.PI * 0.85 }; },
   start(m) {
     const g = m.game;
-    g.player.setLoadout(g.config.storyWeapon || 'longinus', 'vp9', false, 'katana'); // arma pesada escolhida substitui o rifle
-    g.player.resetView();
-    g.viewmodel.setWeapon(g.player.weapon.def, false);
     g.player.pos.y = 2.7;
     const p3 = storyProgress().m3 || {};
     if (p3.done) m.radio('Central', `${LEADER} está sob custódia graças a você, ${AGENT.callsign}. Agora faltam as provas, no templo ao norte.`);
@@ -1234,7 +1232,7 @@ KINDS.sniper = {
     const zoom = g.player.zoomLevel > 0;
     for (const { b } of m.crew) {
       if (b.known) continue;
-      if (b.alive && !b.surrendered && !m.sees(b, zoom ? 200 : 60, zoom ? 0.9985 : 0.985)) { b.lookT = 0; continue; }
+      if (b.alive && !b.surrendered && !m.sees(b, zoom ? 200 : 80, zoom ? 0.9985 : 0.985)) { b.lookT = 0; continue; }
       b.lookT = (b.lookT || 0) + dt;
       if (b.alive && !b.surrendered && b.lookT < 0.25) continue;
       b.known = true;
