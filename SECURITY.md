@@ -3,7 +3,7 @@
 ## Versão com suporte
 
 Só a versão publicada no GitHub Pages (branch `main`) recebe correções:
-https://profabraaojr.github.io/Vertice/
+https://profabraaojr.github.io/Vertice-em-360/
 
 ## Como relatar uma vulnerabilidade
 

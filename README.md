@@ -6,7 +6,7 @@ Jogo de tiro em primeira pessoa com rodadas, bots, cinco categorias de armas e u
 
 ## Jogar online
 
-O jogo está publicado no GitHub Pages: **https://profabraaojr.github.io/Vertice/**
+O jogo está publicado no GitHub Pages: **https://profabraaojr.github.io/Vertice-em-360/**
 
 Nesse endereço tudo funciona, inclusive o modo cooperativo. Não é preciso instalar nada: basta abrir o link no Chrome, Edge ou Firefox de um computador com teclado e mouse.
 
@@ -215,7 +215,7 @@ Com perfil criado, os pontos também vão para o **Ranking** (menu principal), q
 - Cada aparelho tem um identificador e um segredo aleatórios; só o hash do segredo fica no servidor, então ninguém altera nem apaga o registro de outra pessoa. Em **Ranking → Remover meus dados do ranking**, a pessoa apaga o próprio registro.
 - Como o jogo roda no navegador, alguém com conhecimento técnico ainda pode forjar pontuações dentro desses limites; registros suspeitos podem ser apagados no painel do Supabase (Table Editor → ranking).
 
-**Ativação:** a chave pública já está em `js/ranking.js`. Falta executar o script `supabase/ranking.sql` no painel do projeto (SQL Editor → New query → Run); pelo celular, a página `supabase/` do site (https://profabraaojr.github.io/Vertice/supabase/) tem um botão para copiar o script, um link direto para o editor SQL e uma verificação do ranking. Até lá, o ranking aparece como "em preparação".
+**Ativação:** a chave pública já está em `js/ranking.js`. Falta executar o script `supabase/ranking.sql` no painel do projeto (SQL Editor → New query → Run); pelo celular, a página `supabase/` do site (https://profabraaojr.github.io/Vertice-em-360/supabase/) tem um botão para copiar o script, um link direto para o editor SQL e uma verificação do ranking. Até lá, o ranking aparece como "em preparação".
 
 ## Mapas
 
