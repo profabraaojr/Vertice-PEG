@@ -4,6 +4,7 @@ import { buildGun, Kit, gunMat, gunEnvironment } from './guns.js';
 import { damp, lerp, clamp } from './utils.js';
 import { muzzleFlash } from './textures.js';
 import { camoTexture } from './profiles.js';
+import { Arms, loadGloves, reloadPose, newReload } from './arms.js';
 import { buildHand, handMaterials, mirrorX, sdBox, sdTiltBox, sdUnion } from './hands.js';
 
 const HIP = {
@@ -16,6 +17,11 @@ const HIP = {
 // inclinação lateral de repouso (fora da mira). A direção do cano não entra aqui: ela é
 // calculada para cada arma de modo que a linha do cano cruze o centro da mira (ver aimAt).
 const HIP_ROLL = { pistol: -0.05, revolver: -0.05, smg: -0.16, ar: -0.18, ar2: -0.18, sniper: -0.16, shotgun: -0.18, m82: -0.12, svd: -0.16, spectre: -0.15, lr50: -0.11, minigun: -0.08, launcher: -0.06 };
+// Pegada nova (luvas do Blender e braços que dobram): arma grande no canto de baixo, em diagonal,
+// com a parte de trás cortada pela borda. l = tela deitada, p = tela em pé.
+const RIG = {
+  ar: { l: { hip: [0.135, -0.14, -0.16], ads: -0.52, fov: 58 }, p: { hip: [0.07, -0.15, -0.2], ads: -0.56, fov: 76 }, roll: -0.05 },
+};
 const CONVERGE = 9; // distância (m) em que a linha do cano encontra o centro da tela
 
 // Ângulos (rx, ry) que fazem a linha do cano, saindo da posição de repouso, passar por (0, 0, -D).
@@ -232,6 +238,10 @@ export class ViewModel {
     this.rim = new THREE.DirectionalLight(0xa8c8ff, 1.2);
     this.rim.position.set(-0.8, 0.5, -0.9);
     this.scene.add(this.rim);
+    // preenchimento do lado visível da arma, só na pegada nova
+    this.fill = new THREE.DirectionalLight(0xffeedd, 0);
+    this.fill.position.set(-0.9, 0.55, 0.8);
+    this.scene.add(this.fill);
     this.flashLight = new THREE.PointLight(0xffb060, 0, 2.5, 2);
     this.flashLight.position.set(0.1, -0.05, -0.6);
     this.camera.add(this.flashLight);
@@ -247,6 +257,15 @@ export class ViewModel {
     this.flashT = 0;
 
     this.models = new Map();
+    this.tall = 0; // 0 = tela deitada, 1 = em pé
+    this.rel = newReload();
+    this.toCam = new THREE.Matrix4();
+    this.gloves = null;
+    // sem as luvas novas (rede fora do ar), a arma segue com as mãos antigas
+    loadGloves().then((g) => {
+      this.gloves = g;
+      this.dropModels((e) => RIG[e.type]);
+    }).catch((e) => console.warn('Luvas: modelo não carregou', e));
     this.current = null;
     this.def = null;
 
@@ -275,14 +294,38 @@ export class ViewModel {
     } else {
       SLEEVE = look ? new THREE.MeshStandardMaterial({ map: camoTexture(look.camo), roughness: 0.92, envMap: gunEnvironment(), envMapIntensity: 0.25 }) : null;
     }
-    for (const e of this.models.values()) e.holder.removeFromParent();
-    this.models.clear();
-    if (this.def) { const d = this.def; this.current = null; this.setWeapon(d, false); }
+    this.dropModels(() => true);
+  }
+
+  // descarta modelos prontos e refaz o que estiver em uso
+  dropModels(which) {
+    let redo = false;
+    for (const [id, e] of this.models) if (which(e)) {
+      if (e === this.current) redo = true;
+      e.holder.removeFromParent();
+      if (e.arms) e.arms.sleeves.removeFromParent();
+      this.models.delete(id);
+    }
+    if (redo) { this.current = null; this.setWeapon(this.def, false); }
   }
 
   setAspect(a) {
     this.camera.aspect = a;
+    this.tall = clamp((1.35 - a) / 0.75, 0, 1);
+    this.frame();
     this.camera.updateProjectionMatrix();
+  }
+
+  // enquadramento da arma atual conforme o formato da tela
+  frame() {
+    const c = this.current, g = c && c.rig;
+    this.camera.fov = g ? lerp(g.l.fov, g.p.fov, this.tall) : 52;
+    this.camera.updateProjectionMatrix();
+    this.setLight(this.light);
+    if (!g) return;
+    c.hip = g.l.hip.map((v, i) => lerp(v, g.p.hip[i], this.tall));
+    c.ads = lerp(g.l.ads, g.p.ads, this.tall);
+    c.aim = aimAt(c.hip, c.gun.muzzle.position.y, c.gun.muzzle.position.z, CONVERGE);
   }
 
   // Intensidade geral da luz sobre a arma (mapas escuros usam valores menores).
@@ -290,7 +333,9 @@ export class ViewModel {
     this.light = f;
     this.hemi.intensity = 0.55 * f;
     this.key.intensity = 1.9 * f;
-    this.rim.intensity = 1.2 * f;
+    // de lado e de perto, a contraluz estouraria no corpo da arma
+    this.rim.intensity = (this.current && this.current.rig ? 0 : 1.2) * f;
+    this.fill.intensity = this.current && this.current.rig ? 1.5 * f : 0;
   }
 
   modelFor(def) {
@@ -302,24 +347,42 @@ export class ViewModel {
     const t = def.model.type;
     const pistol = t === 'pistol' || t === 'revolver';
     const blade = t === 'katana' || t === 'nodachi';
-    const hands = buildHands(t, gun);
-    holder.add(hands.main);
+    const rig = this.gloves && RIG[t];
+    let arms = null;
+    if (rig) {
+      arms = new Arms(this.gloves, SLEEVE ? SLEEVE.clone() : new THREE.MeshStandardMaterial({ map: camoTexture('mata'), roughness: 0.95 }));
+      if (arms.cloth.map) arms.cloth.color.setScalar(0.55);
+      // de lado e de perto, o metal espelhado ficaria preto: acabamento mais fosco só nesta visão
+      const soft = new Map();
+      gun.group.traverse((o) => {
+        if (!o.isMesh || !o.material.isMeshStandardMaterial) return;
+        if (!soft.has(o.material)) {
+          const m = o.material.clone();
+          if (m.metalness > 0.3) { m.metalness *= 0.4; m.color.multiplyScalar(1.4); m.roughness = Math.max(0.68, m.roughness); }
+          soft.set(o.material, m);
+        }
+        o.material = soft.get(o.material);
+      });
+      holder.add(arms.hand.e, arms.hand.d);
+    } else holder.add(buildHands(t, gun).main);
     if (pistol) holder.scale.setScalar(1.3);
     if (t === 'gauntlet' || blade) holder.scale.setScalar(0.85);
     holder.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     const hip = HIP[t] || HIP.ar;
     const sc = holder.scale.y;
     const aim = blade || t === 'gauntlet' ? [0, 0] : aimAt(hip, gun.muzzle.position.y * sc, gun.muzzle.position.z * sc, CONVERGE);
-    const entry = { holder, gun, hip, aim, roll: HIP_ROLL[t] || 0, ads: pistol ? -0.46 : t === 'smg' ? -0.5 : t === 'gauntlet' ? -0.36 : -0.6 };
+    const entry = { type: t, rig, arms, holder, gun, hip, aim, roll: rig ? rig.roll : HIP_ROLL[t] || 0, ads: pistol ? -0.46 : t === 'smg' ? -0.5 : t === 'gauntlet' ? -0.36 : -0.6 };
     this.models.set(def.id, entry);
     return entry;
   }
 
   setWeapon(def, animate = true) {
-    if (this.current) this.pivot.remove(this.current.holder);
+    if (this.current) { this.pivot.remove(this.current.holder); if (this.current.arms) this.current.arms.sleeves.removeFromParent(); }
     this.def = def;
     this.current = this.modelFor(def);
     this.pivot.add(this.current.holder);
+    if (this.current.arms) this.root.add(this.current.arms.sleeves);
+    this.frame();
     this.current.gun.muzzle.add(this.flash);
     const beam = !!def.beam;
     this.flash.material.color.setHex(beam ? 0x8ff6ff : 0xffd9a0);
@@ -376,7 +439,7 @@ export class ViewModel {
     const s = this.current.gun.flashScale ?? (t === 'shotgun' || t === 'sniper' ? 0.2 : 0.13);
     this.flash.scale.setScalar(s * (0.8 + Math.random() * 0.4));
     this.flashT = 0.045;
-    this.flashLight.intensity = 6;
+    this.flashLight.intensity = this.current && this.current.rig ? 1.6 : 6;
     if (t === 'shotgun' || d.action === 'bolt') this.cycleT = 0;
     if (t === 'pistol' || d.action === 'semi') this.slideKick = 1;
   }
@@ -431,12 +494,20 @@ export class ViewModel {
 
     // corrida
     const sp = s.sprintBlend || 0;
-    px += 0.03 * sp; py -= 0.04 * sp;
+    px += 0.03 * sp; py -= (this.current.rig ? -0.035 : 0.04) * sp;
     rx -= 0.25 * sp; ry += 0.55 * sp; rz += 0.15 * sp;
 
     // recarga
     const mag = gun.mag;
-    if (s.reload !== null && s.reload !== undefined) {
+    const { arms } = this.current;
+    const R = arms ? reloadPose(s.reload == null ? 0 : s.reload, this.rel) : null;
+    if (arms) {
+      if (s.reload != null) this.inspectT = 1;
+      const k = R.tilt;
+      const d = 1 - this.tall; // deitada, a arma sobe mais para o carregador aparecer
+      rz -= 0.42 * k; rx += (0.10 + 0.12 * d) * k + 0.05 * R.knock; ry += 0.2 * k; py += (0.035 + 0.055 * d) * k + 0.012 * R.knock; px -= (0.03 + 0.02 * d) * k; pz -= 0.03 * d * k;
+      if (mag) { mag.matrixAutoUpdate = false; mag.matrix.copy(R.mag); mag.matrixWorldNeedsUpdate = true; }
+    } else if (s.reload !== null && s.reload !== undefined) {
       this.inspectT = 1;
       const p = s.reload;
       const e = p < 0.15 ? p / 0.15 : p > 0.85 ? (1 - p) / 0.15 : 1;
@@ -520,5 +591,14 @@ export class ViewModel {
 
     this.pivot.position.set(px, py, pz);
     this.pivot.rotation.set(rx, ry, rz);
+    if (arms) {
+      // os ombros ficam no corpo: não acompanham o balanço da arma; na mira, abrem e descem
+      const t = this.tall;
+      arms.shoulder.e.set(lerp(-0.17, -0.1, t) - 0.08 * a, -0.36 - 0.16 * a, 0.1);
+      arms.shoulder.d.set(lerp(0.27, 0.2, t) + 0.05 * a, -0.36 - 0.14 * a, 0.16);
+      this.pivot.updateMatrix();
+      this.current.holder.updateMatrix();
+      arms.update(this.toCam.multiplyMatrices(this.pivot.matrix, this.current.holder.matrix), R.hand);
+    }
   }
 }

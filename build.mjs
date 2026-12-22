@@ -26,7 +26,7 @@ html = html.replace('<script src="vendor/peerjs.min.js"></script>', () => `<scri
 const prof = fs.readFileSync('assets/professor.jpg').toString('base64');
 for (const q of ["'", '"', '`']) html = html.split(`${q}assets/professor.jpg${q}`).join(`${q}data:image/jpeg;base64,${prof}${q}`);
 // personagens: malhas e texturas embutidas
-for (const [f, mime] of [['comandante.bin', 'application/octet-stream'], ['equipamentos.bin', 'application/octet-stream'], ['corpo.bin', 'application/octet-stream'], ['civis.bin', 'application/octet-stream'], ['rostos.bin', 'application/octet-stream'], ['comandante.jpg', 'image/jpeg'], ...['m1', 'm2', 'f1', 'f2'].map((k) => [`rosto_${k}.jpg`, 'image/jpeg'])]) {
+for (const [f, mime] of [['comandante.bin', 'application/octet-stream'], ['equipamentos.bin', 'application/octet-stream'], ['corpo.bin', 'application/octet-stream'], ['maos.bin', 'application/octet-stream'], ['civis.bin', 'application/octet-stream'], ['rostos.bin', 'application/octet-stream'], ['comandante.jpg', 'image/jpeg'], ...['m1', 'm2', 'f1', 'f2'].map((k) => [`rosto_${k}.jpg`, 'image/jpeg'])]) {
   const d = fs.readFileSync(`assets/${f}`).toString('base64');
   for (const q of ["'", '"', '`']) html = html.split(`${q}assets/${f}${q}`).join(`${q}data:${mime};base64,${d}${q}`);
 }

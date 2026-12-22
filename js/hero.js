@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { buildGun } from './guns.js';
 import { camoTexture, lookColors, defaultLook } from './profiles.js';
 import { damp, lerp } from './utils.js';
+import { reloadPose, newReload } from './arms.js';
 
 const SRC = {
   corpo: 'assets/corpo.bin', civis: 'assets/civis.bin', rostos: 'assets/rostos.bin', kit: 'assets/equipamentos.bin',
@@ -215,13 +216,26 @@ function makeKitMaterial(part, hex) {
   return std({ color, vertexColors: true, roughness: fabric ? 0.96 : 0.58, metalness: fabric ? 0 : 0.08 });
 }
 
-const BONES = ['pel', 'upp', 'aim', 'head', 'thL', 'shL', 'ftL', 'thR', 'shR', 'ftR'];
+const BONES = ['pel', 'upp', 'aim', 'head', 'thL', 'shL', 'ftL', 'thR', 'shR', 'ftR', 'uaL', 'faL', 'haL', 'uaR', 'faR', 'haR'];
 const _d = new THREE.Vector3(), _h = new THREE.Vector3(), _a = new THREE.Vector3(), _k = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 const GUN = { r: [0.096, 1.448, -0.392], p: [0.055, 1.455, -0.49] };
 const _n = new THREE.Vector3();
 const SQUARE = { upp: 0.663, pel: 0.314 }; // desfaz a postura de tiro: peito e quadril de frente
 const CRIM = [0x3a3c41, 0x3d3a34, 0x2f3947]; // moletons da Crakem
+
+// Pegada natural, por tipo de arma (por enquanto, só o Tempest AR-K). Deslocamentos em relação à
+// pose modelada: `up` = arma no ombro com o rosto na coronha; `low` = arma cruzada diante do peito.
+const HOLD = {
+  ar: {
+    up: { pos: [-0.012, 0.028, 0.035], rot: [0, 0, 0.06], head: [0.018, -0.03, -0.03], tilt: [-0.1, 0.02, -0.16] },
+    low: { pos: [0.075, -0.2, 0.13], rot: [-0.62, 0.72, 0.22], head: [0, 0, 0.01], tilt: [0, 0, 0.1] },
+  },
+};
+const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _e = new THREE.Euler();
+const _inv = new THREE.Matrix4(), _sh = new THREE.Vector3(), _el = new THREE.Vector3(), _wr = new THREE.Vector3(), _v = new THREE.Vector3();
+const DEAD = { lowReady: true };
+const POLE = { L: new THREE.Vector3(-0.45, -0.9, 0.05), R: new THREE.Vector3(0.85, -0.55, 0.1) }; // para onde os cotovelos abrem
 
 // Silhueta de reserva, só enquanto o modelo não chega.
 let standIn = null;
@@ -328,19 +342,26 @@ export class HeroModel {
     this.rest = Object.fromEntries(BONES.map((n) => [n, b[n].position.clone()]));
     this.rest.aim = new THREE.Vector3(0, 1.42, -0.03);
     for (const n of BONES) if (n !== 'aim') this.body.add(b[n]);
+    // os braços foram modelados em duas poses (r e p); cada uma tem as suas juntas de repouso
+    this.armRest = Object.fromEntries(Object.entries(corpo.meta.arm).map(([k, a]) => [k, {
+      uaL: J.shL, faL: V(a.eL), haL: V(a.wL), uaR: J.shR, faR: V(a.eR), haR: V(a.wR),
+    }]));
     // matriz inversa de repouso: os ossos nascem sem rotação
-    const inv = BONES.map((n) => new THREE.Matrix4().makeTranslation(-this.rest[n].x, -this.rest[n].y, -this.rest[n].z));
-    this.skeleton = new THREE.Skeleton(BONES.map((n) => b[n]), inv);
-    const mesh = (src, m) => {
+    const skeleton = (k) => new THREE.Skeleton(BONES.map((n) => b[n]), BONES.map((n) => {
+      const p = this.armRest[k][n] || this.rest[n];
+      return new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z);
+    }));
+    const skel = { r: skeleton('r'), p: skeleton('p') };
+    const mesh = (src, m, arm) => {
       const s = new THREE.SkinnedMesh(src, m);
       s.boundingSphere = src.boundingSphere;
       s.castShadow = true;
-      s.bind(this.skeleton, new THREE.Matrix4());
+      s.bind(skel[arm] || skel.r, new THREE.Matrix4());
       this.body.add(s);
       return s;
     };
     const pair = (src, lo, m, arm = null) => {
-      const p = [mesh(src, m), lo ? mesh(lo, m) : null, arm];
+      const p = [mesh(src, m, arm), lo ? mesh(lo, m, arm) : null, arm];
       this.lod.push(p);
       return p;
     };
@@ -507,6 +528,7 @@ export class HeroModel {
     _p.copy(R.head).sub(R.upp).applyQuaternion(b.upp.quaternion).add(b.upp.position);
     b.head.position.copy(_p);
     b.head.rotation.set(pitch * 0.75, 0, 0);
+    this.holdGun(dt, c, grip);
 
     const stride = Math.min(0.34, 0.12 + speed * 0.055) * mv;
     for (const s of ['L', 'R']) {
@@ -522,6 +544,69 @@ export class HeroModel {
       this.leg(s, hip, ank, -lift * 0.35);
     }
   }
+
+  // Arma e braços: a arma sobe ao ombro ou descansa no peito, e os braços a acompanham.
+  holdGun(dt, c, grip) {
+    const b = this.b, g = this.gunPos[grip], h = grip === 'r' && this.gunDef ? HOLD[this.gunDef.model.type] : null;
+    const w = c.weapon, rel = this.rel || (this.rel = newReload());
+    this.gunHolder.position.set(g[0], g[1] - 1.42, g[2] + 0.03);
+    this.gunHolder.quaternion.identity();
+    if (h) {
+      // baixa ao patrulhar; sobe ao ver alguém, ao procurar e ao recarregar
+      const busy = c.lowReady === undefined ? c.state !== 'roam' : !c.lowReady;
+      const loading = w && w.reloading ? w.reloadProgress : 0;
+      this.raise = damp(this.raise === undefined ? 1 : this.raise, busy ? 1 : 0, busy ? 13 : 5, dt || 0);
+      reloadPose(loading, rel);
+      const k = this.raise * (1 - 0.55 * rel.tilt), l = 1 - k; // na recarga, a arma desce um pouco do rosto
+      const mix = (a, q) => a[q] * k;
+      const { up, low } = h;
+      const sway = Math.sin(this.phase) * 0.02 * this.move;
+      this.gunHolder.position.x += mix(up.pos, 0) + low.pos[0] * l;
+      this.gunHolder.position.y += mix(up.pos, 1) + low.pos[1] * l + Math.abs(sway) * l;
+      this.gunHolder.position.z += mix(up.pos, 2) + low.pos[2] * l;
+      _e.set(mix(up.rot, 0) + low.rot[0] * l + 0.05 * rel.knock + 0.45 * rel.tilt, mix(up.rot, 1) + low.rot[1] * l + sway - 0.35 * rel.tilt * this.raise, mix(up.rot, 2) + low.rot[2] * l - 0.35 * rel.tilt);
+      this.gunHolder.quaternion.setFromEuler(_e);
+      _v.set(mix(up.head, 0) + low.head[0] * l, mix(up.head, 1) + low.head[1] * l, mix(up.head, 2) + low.head[2] * l);
+      b.head.position.add(_v);
+      b.head.rotation.x += mix(up.tilt, 0) + low.tilt[0] * l - 0.22 * rel.tilt;
+      b.head.rotation.y += mix(up.tilt, 1) + low.tilt[1] * l;
+      b.head.rotation.z += mix(up.tilt, 2) + low.tilt[2] * l;
+      const mag = this.gun && this.gun.mag;
+      if (mag) { mag.matrixAutoUpdate = false; mag.matrix.copy(rel.mag); mag.matrixWorldNeedsUpdate = true; }
+    }
+    // mãos presas à arma: transformação da arma em relação à pose modelada
+    b.aim.updateMatrix();
+    this.gunHolder.updateMatrix();
+    _m.multiplyMatrices(b.aim.matrix, this.gunHolder.matrix);
+    const G = _v.set(-g[0], -g[1], -g[2]);
+    for (const s of ['R', 'L']) {
+      _m2.copy(_m);
+      if (s === 'L' && h) _m2.multiply(rel.hand);
+      _m2.multiply(_inv.makeTranslation(G.x, G.y, G.z)); // leva da pose de repouso à atual
+      this.armTo(s, this.armRest[grip], _m2);
+    }
+  }
+
+  // Liga o ombro (no tronco) à mão (na arma), dobrando o cotovelo.
+  armTo(s, rest, hand) {
+    const b = this.b, R = this.rest, ua = `ua${s}`, fa = `fa${s}`, ha = `ha${s}`;
+    _sh.copy(rest[ua]).sub(R.upp).applyQuaternion(b.upp.quaternion).add(b.upp.position);
+    _wr.copy(rest[ha]).applyMatrix4(hand);
+    const l1 = rest[ua].distanceTo(rest[fa]), l2 = rest[fa].distanceTo(rest[ha]);
+    _d.copy(_wr).sub(_sh);
+    const L = Math.max(0.12, Math.min(_d.length(), (l1 + l2) * 0.999));
+    _d.normalize();
+    const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+    _p.copy(POLE[s]).addScaledVector(_d, -POLE[s].dot(_d)).normalize();
+    _el.copy(_sh).addScaledVector(_d, x).addScaledVector(_p, h);
+    b[ua].position.copy(_sh);
+    b[ua].quaternion.setFromUnitVectors(_h.copy(rest[fa]).sub(rest[ua]).normalize(), _a.copy(_el).sub(_sh).normalize());
+    b[fa].position.copy(_el);
+    b[fa].quaternion.setFromUnitVectors(_h.copy(rest[ha]).sub(rest[fa]).normalize(), _a.copy(_wr).sub(_el).normalize());
+    b[ha].position.copy(_wr);
+    b[ha].quaternion.setFromRotationMatrix(hand);
+  }
+
   // Tronco, cabeça e braços sem arma: de frente, com a postura de tiro desfeita.
   square(k, lean, nod) {
     const b = this.b, R = this.rest;
@@ -581,7 +666,7 @@ export class HeroModel {
     if (!this.ready) return;
     const b = this.b, J = this.J, R = this.rest;
     b.head.rotation.set(-0.25 * e, 0.5 * e * s0, 0.25 * e * s0);
-    if (this.gunPos[this.grip]) b.aim.rotation.set(-0.75 * e, 0.25 * e * s0, 0);
+    if (this.gunPos[this.grip]) { b.aim.rotation.set(-0.75 * e, 0.25 * e * s0, 0); this.holdGun(dt, DEAD, this.grip); }
     for (const s of ['L', 'R']) {
       const hip = this[`_hip${s}`] || (this[`_hip${s}`] = new THREE.Vector3());
       const ank = this[`_ank${s}`] || (this[`_ank${s}`] = new THREE.Vector3());
