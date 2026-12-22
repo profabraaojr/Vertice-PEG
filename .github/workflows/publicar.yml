@@ -22,12 +22,24 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: .
+      # O pacote recém-enviado às vezes demora a aparecer na lista do GitHub, e a publicação falhava
+      # por procurá-lo cedo demais. Espera um pouco e, se ainda assim falhar, tenta mais uma vez.
+      - name: Esperar o pacote aparecer
+        run: sleep 10
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+      - name: Esperar antes da segunda tentativa
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        name: Segunda tentativa
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
