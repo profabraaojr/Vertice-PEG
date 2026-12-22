@@ -1,4 +1,5 @@
 // Ponto de entrada: renderizador, laço principal e transições entre menu e partida.
+import { renderHeat } from './termica.js';
 import * as THREE from 'three';
 import { settings, QUALITY, saveSettings } from './settings.js';
 import { TouchControls, isTouchDevice, resolveTouchMode, watchInputKind } from './touch.js';
@@ -187,6 +188,7 @@ class App {
     if (this.nv === on) return;
     this.nv = on;
     document.getElementById('app').classList.toggle('nv', on);
+    this.sight = undefined;
     this.map.hemi.intensity = this.map.baseHemi * (on ? 3 : 1);
     this.hud.setNightVision(on, this.map.night);
     if (this.audio.ctx) {
@@ -557,8 +559,19 @@ class App {
     r.shadowMap.autoUpdate = false;
     r.shadowMap.needsUpdate = this.odd || !this.map.sun.shadow.map;
     r.clear();
-    r.toneMappingExposure = this.map.exposure * (this.nv ? 4.5 : 1);
+    const sight = this.state === 'playing' || this.state === 'paused' ? this.game.sightMode() : '';
+    if (sight !== this.sight) {
+      this.sight = sight;
+      const cl = document.getElementById('app').classList;
+      cl.toggle('termica', sight === 'termica');
+      cl.toggle('nv', this.nv || sight === 'noturna');
+      if (this.map.night) this.map.hemi.intensity = this.map.baseHemi * (this.nv || sight ? 3 : 1);
+    }
+    // miras eletrônicas: a noturna amplia a luz; a térmica escurece o cenário e pinta os corpos de branco
+    const gain = sight === 'termica' ? (this.map.night ? 2.4 : 0.42) : sight === 'noturna' ? (this.map.night ? 4.5 : 0.9) : this.nv ? 4.5 : 1;
+    r.toneMappingExposure = this.map.exposure * gain;
     r.render(this.scene, this.camera);
+    if (sight === 'termica') renderHeat(r, this.scene, this.camera, this.game);
     const inGame = (this.state === 'playing' || this.state === 'paused') && this.game.active && this.game.player && this.game.player.alive && !this.game.bulletCam.active;
     if (inGame) {
       r.clearDepth();

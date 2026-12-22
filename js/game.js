@@ -6,6 +6,8 @@ import { ScopeView } from './scope.js';
 import { Wind, Windsock, WindIndicator, WINDSOCK_SPOTS, windDeflect, dropDeflect } from './wind.js';
 import { Player } from './player.js';
 import { Bot } from './bot.js';
+import { LaserDot } from './pecas.js';
+import { randomFit } from './acessorios.js';
 import { TEAMS, FFA_COLORS, BOT_NAMES, WEAPONS, PRIMARY_IDS, SECONDARY_IDS, MELEE_IDS, safePrimary } from './config.js';
 import { BulletCam } from './bulletcam.js';
 import { Ordnance, HeavyPickups } from './ordnance.js';
@@ -194,7 +196,9 @@ export class Game {
       if (cmd) look.hero = 'comandante';
       const bot = new Bot({ id: i + 1, name: cmd ? 'Comandante' : bname, team, color, look }, this.config.difficulty);
       bot.look = look;
-      bot.setLoadout(weightedPrimary(), pick(SECONDARY_IDS), mode === 'training', pick(MELEE_IDS));
+      const bp = weightedPrimary(), bs = pick(SECONDARY_IDS);
+      bot.fits = { [bp]: randomFit(bp), [bs]: randomFit(bs) };
+      bot.setLoadout(bp, bs, mode === 'training', pick(MELEE_IDS));
       bot.passive = mode === 'training' && !this.config.botsShoot;
       this.scene.add(bot.model.root);
       this.bots.push(bot);
@@ -224,6 +228,7 @@ export class Game {
   }
 
   cleanup() {
+    if (this.laserDot) this.laserDot.hide();
     this.bulletCam.cancel();
     if (this.pickups) { this.pickups.dispose(); this.pickups = null; }
     this.ordnance.clear();
@@ -608,9 +613,9 @@ export class Game {
     if (def.model.type === 'shotgun') this.audio.pump();
     if (def.model.type === 'sniper') this.audio.bolt();
     this.viewmodel.fire();
-    this.effects.playerMuzzleLight(muzzleCopy, !!def.beam);
-    p.spottedUntil = this.time + 1.2;
-    this.noise(_o, 50, p);
+    if ((def.flash ?? 1) > 0.05) this.effects.playerMuzzleLight(muzzleCopy, !!def.beam);
+    p.spottedUntil = Math.max(p.spottedUntil, this.time + 1.2 * (def.spotted ?? 1));
+    this.noise(_o, def.noise ?? 50, p);
     if (this.bulletCam.pending) this.bulletCam.begin();
   }
 
@@ -636,6 +641,51 @@ export class Game {
     this.viewmodel.fire(1.6);
     p.spottedUntil = this.time + 1.5;
     this.noise(_o, 50, p);
+  }
+
+  // Granada do lançador acoplado: sai em arco a partir da boca do cano (o anfitrião resolve a do convidado).
+  launcherFire(p) {
+    const w = p.weapon, def = WEAPONS.gl40;
+    if (!w.gl || w.glT > 0) return;
+    w.gl--;
+    w.glT = 60 / def.rpm;
+    w.cooldown = Math.max(w.cooldown, 0.35);
+    p.shots++;
+    p.spawnProtect = 0;
+    p.eyePos(_o);
+    forward(p.yaw + p.recoilYaw * DEG, p.pitch + p.recoilPitch * DEG + 0.035, _base);
+    this.spreadDir(_base, def.spread, _d);
+    _r.crossVectors(_d, UP).normalize();
+    _o.addScaledVector(_r, 0.08).addScaledVector(UP, -0.08);
+    if (this.isClient) { this.net.toHost({ t: 'fire', o: [_o.x, _o.y, _o.z], d: [[_d.x, _d.y, _d.z]], w: def.id }); this.audio.shot(def.sound, null, 1); }
+    else this.ordnance.launch(p, _o.clone(), _d.clone(), def);
+    p.recoilPitch = Math.min(14, p.recoilPitch + def.recoil);
+    p.shake = Math.min(1.2, (p.shake || 0) + 0.2);
+    this.viewmodel.fire(1.4);
+    p.spottedUntil = this.time + 1.2;
+    this.noise(_o, 45, p);
+  }
+
+  // Modo da mira eletrônica em uso ('termica', 'noturna' ou vazio).
+  sightMode() {
+    const p = this.player, m = this.active && p && p.alive && p.weapon.def.zoomModes;
+    return m && p.zoomLevel > 0 && this.scopeT > 0.55 ? m[p.zoomLevel - 1] : '';
+  }
+
+  // Laser: ponto verde onde a linha de mira encontra uma parede ou um corpo.
+  updateLaser(p, def) {
+    if (!def.laser || !p.alive || p.sprintBlend > 0.4 || p.weapon.reloading) { if (this.laserDot) this.laserDot.hide(); return; }
+    this.laserDot = this.laserDot || new LaserDot(this.scene);
+    p.eyePos(_o);
+    forward(p.yaw + p.recoilYaw * DEG, p.pitch + p.recoilPitch * DEG, _base);
+    const hit = this.world.raycast(_o.x, _o.y, _o.z, _base.x, _base.y, _base.z, 120);
+    let t = hit ? hit.t : 120;
+    for (const c of this.combatants) {
+      if (c === p || !c.alive) continue;
+      const x = c.pos.x - _o.x, y = c.pos.y + 1.1 - _o.y, z = c.pos.z - _o.z, k = x * _base.x + y * _base.y + z * _base.z;
+      if (k > 0.4 && k < t && Math.hypot(x - _base.x * k, z - _base.z * k) < 0.26 && Math.abs(y - _base.y * k) < 0.75) t = k - 0.2;
+    }
+    if (t >= 119) this.laserDot.hide(); else this.laserDot.show(_m.copy(_o).addScaledVector(_base, t - 0.03), t, this.currentFov);
   }
 
   // Ataque corpo a corpo: o golpe sai na hora e o dano é resolvido no meio do arco.
@@ -718,13 +768,13 @@ export class Game {
       else if (i < 2) this.effects.tracer(muzzle, end, 260);
     }
     this.fxEndShot(b, def, muzzle);
-    this.effects.muzzle(muzzle, _base, !!def.beam);
+    if ((def.flash ?? 1) > 0.05) this.effects.muzzle(muzzle, _base, !!def.beam);
     if (this.listenerPos.distanceToSquared(muzzle) < 120 * 120) this.audio.shot(def.sound, muzzle, 1);
     const ctrl = 1 - b.diff.recoilControl;
     b.pitch += def.recoil * DEG * ctrl * 0.55;
     b.yaw += (Math.random() - 0.5) * def.recoilH * DEG * ctrl * 1.5;
-    b.spottedUntil = this.time + 1.2;
-    this.noise(_o, 45, b);
+    b.spottedUntil = Math.max(b.spottedUntil, this.time + 1.2 * (def.spotted ?? 1));
+    this.noise(_o, Math.min(45, def.noise ?? 45), b);
   }
 
   botReload(b) {
@@ -917,13 +967,15 @@ export class Game {
       speed: p.speed, sprint: p.sprinting, sprintBlend: p.sprintBlend, ads: Math.max(p.ads, Math.min(1, this.scopeT * 1.6)), crouch: p.crouchT > 0.5,
       reload: p.weapon.reloading ? p.weapon.reloadProgress : null,
       mdx: this.input.mouse.dx, mdy: this.input.mouse.dy, onGround: p.onGround,
-      scoped: this.scopeT > 0.62, alive: p.alive, empty: p.weapon.mag === 0 && !p.weapon.def.melee, spin: p.weapon.spinT || 0,
+      scoped: this.scopeT > 0.62, alive: p.alive, empty: p.weapon.mag === 0 && !p.weapon.def.melee, spin: p.weapon.spinT || 0, gl: p.weapon.gl,
     });
     if (!p.alive || !p.weapon.def.spin) this.audio.spin(0);
+    this.updateLaser(p, def);
     this.effects.update(dt);
     this.wind.update(dt);
     for (const s of this.socks) s.update(dt, this.wind);
     this.windHud.update(this.wind, p.yaw, settings.windHud !== false && p.alive && !this.scopeT, dt);
+    this.scopeView.mode = this.sightMode();
     this.scopeView.update(this.scopeT, this.currentFov, settings.fov, def, this.input.mouse.dx, this.input.mouse.dy, dt);
 
     // trilha dinâmica: combate recente puxa o rock; calmaria volta ao suspense

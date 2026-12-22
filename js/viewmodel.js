@@ -349,7 +349,8 @@ export class ViewModel {
   }
 
   modelFor(def) {
-    if (this.models.has(def.id)) return this.models.get(def.id);
+    const id = def.key || def.id;
+    if (this.models.has(id)) return this.models.get(id);
     if (!this.scene.environment) this.scene.environment = gunEnvironment();
     const gun = buildGun(def);
     const holder = new THREE.Group();
@@ -390,7 +391,7 @@ export class ViewModel {
     const knife = t === 'knife';
     const aim = blade || knife || t === 'gauntlet' ? [0, 0] : aimAt(hip, gun.muzzle.position.y * sc, gun.muzzle.position.z * sc, CONVERGE);
     const entry = { type: t, rig, arms, holder, gun, hip, aim, roll: rig ? rig.roll : HIP_ROLL[t] || 0, ads: pistol ? -0.46 : t === 'smg' ? -0.5 : -0.6, fists, sleeves: arms || fists };
-    this.models.set(def.id, entry);
+    this.models.set(id, entry);
     return entry;
   }
 
@@ -454,13 +455,14 @@ export class ViewModel {
     this.kickZ += 0.028 * k;
     this.kickRot += 0.05 * k;
     this.kickSide += (Math.random() - 0.5) * 0.02 * k;
-    this.flash.visible = true;
+    const quiet = (d.flash ?? 1) < 0.05; // silenciador: sem clarão
+    this.flash.visible = !quiet;
     this.flash.material.rotation = Math.random() * Math.PI;
     const t = d.model.type;
     const s = this.current.gun.flashScale ?? (t === 'shotgun' || t === 'sniper' ? 0.2 : 0.13);
     this.flash.scale.setScalar(s * (0.8 + Math.random() * 0.4));
     this.flashT = 0.045;
-    this.flashLight.intensity = this.current && this.current.rig ? 1.6 : 6;
+    this.flashLight.intensity = quiet ? 0 : this.current && this.current.rig ? 1.6 : 6;
     if (t === 'shotgun' || d.action === 'bolt') this.cycleT = 0;
     if (t === 'pistol' || d.action === 'semi') this.slideKick = 1;
   }
@@ -566,6 +568,7 @@ export class ViewModel {
     if (this.def.action === 'semi' && gun.slide) gun.slide.position.z = this.slideKick * (type === 'm82' ? 0.09 : 0.06);
     // minigun: o feixe de canos gira conforme a rotação do mecanismo (s.spin de 0 a 1)
     if (gun.spinner) { this.spinA = (this.spinA || 0) + (s.spin || 0) * dt * 55; gun.spinner.rotation.z = this.spinA; }
+    if (gun.grenade) gun.grenade.visible = s.gl === undefined || s.gl > 0;
     // bazuca: a ogiva aparece com o tubo carregado
     if (gun.rocket && !(R && s.reload != null)) gun.rocket.visible = !s.empty || (s.reload != null && s.reload > 0.55);
     // ciclo de bombeamento / ferrolho do rifle de precisão

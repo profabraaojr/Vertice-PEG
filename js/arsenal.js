@@ -97,8 +97,10 @@ export function buildShape(shape, md, k, out, sub, M) {
       k.disc(0.0016, 0.054, 0.0915, mat('glow', 0xff2020, { power: 2.4 }), { back: true, seg: 10 });
       // cano com rosca, fixo
       k.tube(0.0068, 0.05, 0.182, 0.037, gunmetal);
+      if (md.stockMuzzle) {
       k.tube(0.0094, 0.17, 0.188, 0.037, steelDark, { seg: 20 });
       k.disc(0.0034, 0.1883, 0.037, bore);
+      }
       out.slide = sub((s) => {
         // ferrolho aliviado: alto atrás, rebaixado no meio e alto de novo na frente
         s.prof([[-0.055, 0.013], [-0.05, 0.052], [0.024, 0.052], [0.02, 0.034], [0.026, 0.029], [0.122, 0.031], [0.137, 0.05], [0.162, 0.05], [0.165, 0.046], [0.165, 0.004], [0.148, 0.004], [0.148, 0.013]], 0.03, oxideSoft, { b: 0.0025 });
@@ -220,9 +222,11 @@ export function buildShape(shape, md, k, out, sub, M) {
       k.box(0.026, 0.046, 0.034, 0, 0.05, 0.383, steelDark, { b: 0.004 });
       k.tube(0.0062, 0.39, 0.425, 0.062, gunmetal, { seg: 14 });
       k.prof([[0.37, 0.073], [0.398, 0.073], [0.398, 0.084], [0.38, 0.084]], 0.018, gunmetal, { b: 0.0015 });
+      if (md.stockMuzzle) {
       k.tube(0.0115, 0.535, 0.56, 0.038, steelDark, { seg: 18 });
       for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; k.box(0.0075, 0.0075, 0.046, Math.cos(a) * 0.0075, 0.038 + Math.sin(a) * 0.0075, 0.58, steelDark, { b: 0.0015, rz: a }); }
       k.disc(0.0058, 0.5605, 0.038, bore);
+      }
       out.mag = sub((s) => {
         s.prof([[0.042, -0.02], [0.102, -0.02], [0.11, -0.09], [0.13, -0.172], [0.072, -0.184], [0.052, -0.1]], 0.025, gunmetal, { b: 0.0035 });
         both((sx) => { for (let i = 0; i < 2; i++) s.prof([[0.056 + i * 0.022, -0.05], [0.062 + i * 0.022, -0.05], [0.07 + i * 0.022, -0.1], [0.09 + i * 0.022, -0.168], [0.083 + i * 0.022, -0.169], [0.063 + i * 0.022, -0.1]], 0.0012, steelDark, { b: 0, x: sx * 0.0128 }); });
@@ -236,8 +240,10 @@ export function buildShape(shape, md, k, out, sub, M) {
         both((sx) => { s.box(0.0014, 0.02, 0.07, sx * 0.0172, 0.036, -0.225, dark, { b: 0 }); s.cylX(0.006, 0.0016, sx * 0.0172, -0.02, -0.288, dark, { seg: 14 }); });
         s.box(0.037, 0.12, 0.012, 0, 0.008, -0.331, rubber, { b: 0.003 });
       }));
+      if (md.stockOptic) {
       holoSight(k, 0.045, 0.116, gunmetal, 0xff3a20);
       k.box(0.026, 0.02, 0.044, 0, 0.09, 0.045, gunmetal, { b: 0.002 });
+      }
       out.sightY = 0.116;
       out.muzzle.position.set(0, 0.038, -0.61);
       break;
@@ -270,9 +276,11 @@ export function buildShape(shape, md, k, out, sub, M) {
       k.tube(0.009, 0.255, 0.35, 0.036, gunmetal);
       k.box(0.022, 0.03, 0.022, 0, 0.044, 0.278, gunmetal, { b: 0.003 });
       k.tube(0.0056, 0.28, 0.305, 0.058, gunmetal, { seg: 12 });
+      if (md.stockMuzzle) {
       k.tube(0.0118, 0.33, 0.378, 0.036, silver, { seg: 18 });
       for (let i = 0; i < 3; i++) k.tube(0.0121, 0.338 + i * 0.012, 0.343 + i * 0.012, 0.036, steelDark, { seg: 18 });
       k.disc(0.006, 0.3783, 0.036, bore);
+      }
       out.mag = sub((s) => {
         s.prof([[-0.202, 0.0], [-0.142, 0.0], [-0.136, -0.07], [-0.122, -0.142], [-0.18, -0.15], [-0.194, -0.08]], 0.025, gunmetal, { b: 0.0035 });
         for (let i = 0; i < 3; i++) s.box(0.0262, 0.003, 0.05, 0, -0.06 - i * 0.026, -0.166 + i * 0.005, steelDark, { b: 0, rx: 0.14 });

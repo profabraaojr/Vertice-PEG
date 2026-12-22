@@ -303,6 +303,15 @@ export const WEAPONS = {
     bot: { pref: 25 },
     desc: 'Lança um foguete com tempo de voo e explosão em área; o dano cai com a distância do centro e atinge também quem dispara muito perto. Um foguete por recarga.',
   },
+  // granada do lança-granadas acoplável: não aparece no arsenal, só existe com o acessório
+  gl40: {
+    id: 'gl40', name: 'Granada acoplada', caliber: 'Granada de haste', category: 'Acessório', slot: 'extra',
+    damage: 115, headMult: 1, legMult: 1, rpm: 50, auto: false, pellets: 1, mag: 2, reserve: 0, reload: 99,
+    spread: 0.006, moveSpread: 0.02, recoil: 2.6, recoilH: 0.3, range: 60, minFalloff: 1, speed: 1,
+    rocket: { speed: 27, radius: 4.2, minDamage: 12, self: 0.5, gravity: 9.8, life: 4, small: true },
+    sound: { freq: 420, low: 70, decay: 0.16, gain: 0.85, tail: 0.25 },
+    model: { type: 'launcher' },
+  },
   fulgor: {
     id: 'fulgor', name: 'Manoplas Fulgor', caliber: 'Feixe de energia', optic: 'Sem mira óptica', rangeText: '5 a 40 m', category: 'Energia', slot: 'primary',
     damage: 25, headMult: 2.4, legMult: 0.8, rpm: 480, auto: true, pellets: 1,
@@ -389,7 +398,7 @@ export function weaponStats(def) {
     Cadência: Math.min(1, def.rpm / 900),
     'DPS': Math.min(1, dps / 340),
     Precisão: Math.max(0.05, precision),
-    Alcance: Math.min(1, def.range / (def.zoom ? 600 : 60)),
+    Alcance: Math.min(1, def.range / ((def.zoom && !def.hipCross) || (def.range > 150 && !def.beam) ? 600 : 60)),
     Mobilidade: Math.max(0.03, Math.min(1, (def.speed - 0.6) / 0.47)),
     Estabilidade: Math.max(0.05, 1 - Math.min(1, (def.moveSpread + def.airSpread * 0.4) / 0.32)),
     'Controle de recuo': Math.max(0.05, 1 - Math.min(1, def.recoil / 10)),

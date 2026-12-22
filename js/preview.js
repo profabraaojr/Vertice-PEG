@@ -27,7 +27,8 @@ export class WeaponPreview {
   }
 
   modelFor(def) {
-    if (this.models.has(def.id)) return this.models.get(def.id);
+    const id = def.key || def.id;
+    if (this.models.has(id)) return this.models.get(id);
     const gun = buildGun(def);
     const box = new THREE.Box3().setFromObject(gun.group);
     const c = box.getCenter(new THREE.Vector3());
@@ -37,9 +38,9 @@ export class WeaponPreview {
     wrap.add(gun.group);
     wrap.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     const entry = { wrap, size };
-    this.models.set(def.id, entry);
+    this.models.set(id, entry);
     // modelo que chega depois: refaz a medida e o desenho
-    if (gun.ready) gun.ready.then(() => { this.models.delete(def.id); if (this.current === entry) { this.pivot.remove(wrap); this.current = null; } if (this.onReady) this.onReady(); });
+    if (gun.ready) gun.ready.then(() => { this.models.delete(id); if (this.current === entry) { this.pivot.remove(wrap); this.current = null; } if (this.onReady) this.onReady(); });
     return entry;
   }
 

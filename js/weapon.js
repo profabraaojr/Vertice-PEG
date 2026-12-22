@@ -4,6 +4,8 @@ export class WeaponInstance {
   constructor(def) {
     this.def = def;
     this.mag = def.mag;
+    this.gl = def.gl || 0; // granadas do lançador acoplado
+    this.glT = 0;
     this.reserve = def.reserve;
     this.cooldown = 0;
     this.reloading = false;
@@ -36,6 +38,7 @@ export class WeaponInstance {
     // a sobra do quadro passa para o próximo tiro: a cadência não depende dos quadros por segundo
     this.cooldown = this.cooldown > 0 ? this.cooldown - dt : 0;
     this.sinceShot += dt;
+    if (this.glT > 0) this.glT -= dt;
     if (this.sinceShot > 0.08) this.spreadAdd = Math.max(0, this.spreadAdd - this.def.spreadRecover * dt);
     if (this.sinceShot > 0.28 && this.shotsFired > 0) this.shotsFired = Math.max(0, this.shotsFired - dt * 18);
     if (this.reloading) {
@@ -97,6 +100,8 @@ export class WeaponInstance {
   }
 
   refill() {
+    this.gl = this.def.gl || 0;
+    this.glT = 0;
     this.mag = this.def.mag;
     this.reserve = this.def.reserve;
     this.reloading = false;

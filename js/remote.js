@@ -27,7 +27,7 @@ export class Proxy extends Combatant {
     this.targetPitch = pitch;
     this.crouchT = crouchT;
     this.vel.set(vx, 0, vz);
-    if (WEAPONS[weaponId]) this.netWeapon = WEAPONS[weaponId];
+    if (WEAPONS[weaponId]) this.netWeapon = this.defFor(weaponId);
     if (!this.hasTarget) {
       this.pos.copy(this.target);
       this.yaw = yaw;

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from './utils.js';
 import { buildRifle, RIFLE_TYPES } from './rifles.js';
+import { MOUNT, buildOptic, buildLaser, buildMuzzle } from './pecas.js';
 import { buildShape, SHAPES } from './arsenal.js';
 import { buildHeavy, HEAVY_TYPES } from './heavy.js';
 import { buildFists } from './manoplas.js';
@@ -327,7 +328,8 @@ const P_DARK = 0x1c1e22;
  */
 export function buildGun(def, light = false) {
   const g = new THREE.Group();
-  const md = def.model;
+  const fit = def.fit || { o: '', m: '' }, laser = fit.o === 'laser';
+  const md = { ...def.model, stockOptic: !fit.o || laser, stockMuzzle: !fit.m };
   const k = new Kit();
   const out = { group: g, muzzle: new THREE.Object3D(), mag: null, slide: null, pump: null, sightY: 0.06, stock: [], type: md.type };
   const sub = (fn) => { const kk = new Kit(); fn(kk); const grp = kk.build(); g.add(grp); return grp; };
@@ -421,9 +423,11 @@ export function buildGun(def, light = false) {
       for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) k.box(0.0012, 0.006, 0.024, sx * 0.0212, 0.034, 0.12 + i * 0.03, steelDark, { b: 0 });
       // cano curto com quebra-chamas
       k.tube(0.0185, 0.245, 0.3, 0.036, gunmetal);
+      if (md.stockMuzzle) {
       k.tube(0.0215, 0.3, 0.36, 0.036, steelDark, { seg: 16 });
       for (let i = 0; i < 3; i++) k.tube(0.0222, 0.308 + i * 0.016, 0.314 + i * 0.016, 0.036, gunmetal, { seg: 16 });
       k.disc(0.0085, 0.3605, 0.036, bore);
+      }
       // punho e apoio frontal
       k.prof([[-0.05, -0.008], [-0.006, -0.008], [-0.022, -0.112], [-0.07, -0.108], [-0.062, -0.05]], 0.032, acc, { b: 0.007, bs: 2 });
       triggerGuard(k, -0.004, 0.07, -0.008, -0.046, body, steelDark);
@@ -440,7 +444,9 @@ export function buildGun(def, light = false) {
         s.prof([[-0.215, 0.066], [-0.232, 0.066], [-0.236, -0.04], [-0.218, -0.04]], 0.044, body, { b: 0.006 });
         s.box(0.046, 0.1, 0.006, 0, 0.013, -0.238, rubber, { b: 0.002 });
       }));
+      if (md.stockOptic) {
       holoSight(k, 0.05, 0.0925, gunmetal, 0xff3030);
+      }
       out.sightY = 0.0925;
       out.muzzle.position.set(0, 0.036, -0.365);
       break;
@@ -473,9 +479,11 @@ export function buildGun(def, light = false) {
       k.box(0.003, 0.05, 0.012, -0.0115, 0.08, 0.62, steel, { b: 0.0008 }); // orelhas de proteção
       k.box(0.003, 0.05, 0.012, 0.0115, 0.08, 0.62, steel, { b: 0.0008 });
       k.cylY(0.002, 0.04, 0, 0.082, 0.62, gunmetal, { seg: 8 }); // poste
+      if (md.stockMuzzle) {
       k.tube(0.0135, 0.665, 0.705, 0.034, steel, { r2: 0.0115 });
       k.box(0.03, 0.006, 0.012, 0, 0.034, 0.69, gunmetal, { b: 0.001 }); // janelas do freio
       k.disc(0.0062, 0.7052, 0.034, bore);
+      }
       k.tube(0.004, 0.42, 0.66, 0.018, steelDark, { seg: 8 }); // vareta de limpeza
       // punho e guarda-mato
       k.prof([[-0.046, -0.008], [-0.004, -0.008], [-0.03, -0.116], [-0.078, -0.114], [-0.066, -0.05]], 0.034, wood, { b: 0.008, bs: 2 });
@@ -516,9 +524,11 @@ export function buildGun(def, light = false) {
       for (let i = 0; i < 6; i++) k.box(0.014, 0.0012, 0.03, 0, 0.0076, 0.225 + i * 0.043, steelDark, { b: 0 });
       // cano e quebra-chamas
       k.tube(0.009, 0.19, 0.645, 0.038, gunmetal);
+      if (md.stockMuzzle) {
       k.tube(0.0125, 0.635, 0.7, 0.038, steelDark, { seg: 16 });
       for (let i = 0; i < 4; i++) k.box(0.027, 0.004, 0.026, 0, 0.038, 0.672, gunmetal, { b: 0, rz: (i * Math.PI) / 4 });
       k.disc(0.006, 0.7003, 0.038, bore);
+      }
       // punho, guarda-mato
       k.prof([[-0.052, -0.01], [-0.008, -0.01], [-0.022, -0.112], [-0.07, -0.108], [-0.062, -0.05]], 0.032, poly, { b: 0.007, bs: 2 });
       triggerGuard(k, -0.006, 0.036, -0.011, -0.048, gunmetal, steelDark);
@@ -534,8 +544,10 @@ export function buildGun(def, light = false) {
         s.prof([[-0.19, 0.068], [-0.19, 0.022], [-0.24, 0.018], [-0.33, -0.046], [-0.366, -0.046], [-0.366, 0.068]], 0.036, poly, { b: 0.006, holes: [[[-0.262, 0.012], [-0.335, -0.034], [-0.35, -0.034], [-0.35, 0.012]]] });
         s.box(0.038, 0.116, 0.006, 0, 0.011, -0.369, rubber, { b: 0.002 });
       }));
+      if (md.stockOptic) {
       holoSight(k, 0.045, 0.116, gunmetal, 0x30ff80);
       k.box(0.026, 0.02, 0.04, 0, 0.088, 0.045, gunmetal, { b: 0.002 }); // suporte elevado da mira
+      }
       // miras rebatíveis de reserva
       k.box(0.018, 0.006, 0.03, 0, 0.081, 0.44, steelDark, { b: 0.001 });
       k.box(0.018, 0.006, 0.03, 0, 0.081, -0.07, steelDark, { b: 0.001 });
@@ -554,11 +566,14 @@ export function buildGun(def, light = false) {
       k.tube(0.0205, -0.1, 0.21, 0.056, steel, { seg: 24 });
       k.box(0.0012, 0.014, 0.07, 0.0205, 0.058, 0.07, gunmetal, { b: 0 });
       k.tube(0.0145, 0.21, 0.73, 0.056, gunmetal, { r2: 0.0115 });
+      if (md.stockMuzzle) {
       k.box(0.03, 0.026, 0.075, 0, 0.056, 0.765, steel, { b: 0.006 });
       for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) k.box(0.0012, 0.014, 0.01, sx * 0.0152, 0.056, 0.745 + i * 0.02, bore, { b: 0 });
       k.disc(0.0065, 0.8028, 0.056, bore);
+      }
       // trilho e luneta
       k.prof(railPts(-0.08, 0.2, 0.076, 0.082), 0.02, gunmetal, { b: 0 });
+      if (md.stockOptic) {
       for (const u of [-0.01, 0.13]) {
         k.box(0.03, 0.022, 0.022, 0, 0.092, u, gunmetal, { b: 0.003 });
         k.tube(0.0195, u - 0.011, u + 0.011, 0.118, gunmetal, { seg: 20 });
@@ -575,6 +590,7 @@ export function buildGun(def, light = false) {
       k.cylY(0.0118, 0.006, 0, 0.154, 0.06, gunmetal);
       k.cylX(0.011, 0.022, 0.024, 0.118, 0.06, steel);
       k.cylX(0.0118, 0.006, 0.036, 0.118, 0.06, gunmetal);
+      }
       // punho vertical e guarda-mato
       k.prof([[-0.058, -0.004], [-0.012, -0.012], [-0.02, -0.118], [-0.07, -0.118], [-0.066, -0.05]], 0.034, chassis, { b: 0.008, bs: 2 });
       k.box(0.0352, 0.06, 0.03, 0, -0.07, -0.044, rubber, { b: 0.004 });
@@ -700,6 +716,20 @@ export function buildGun(def, light = false) {
       if (HEAVY_TYPES.has(md.type)) { buildHeavy(md, k, out, sub, { gunmetal, steelDark, polyDark, rubber, bore }); break; }
       k.box(0.05, 0.07, 0.4, 0, 0.03, 0.1, gunmetal);
       out.muzzle.position.set(0, 0.03, -0.32);
+    }
+  }
+  // acessórios escolhidos no arsenal
+  const mt = MOUNT[def.id];
+  if (mt && (fit.o || fit.m)) {
+    if (laser) out.laser = buildLaser(k, mt);
+    else if (fit.o) {
+      if (mt.slide && out.slide) { const s = new Kit(); out.sightY = buildOptic(s, fit.o, mt); s.build(out.slide); } else out.sightY = buildOptic(k, fit.o, mt); // na pistola, recua com o ferrolho
+      out.sightX = 0;
+    }
+    if (fit.m) {
+      const mp = out.muzzle.position;
+      mp.z = -(buildMuzzle(k, fit.m, mt, mp.y, out, sub) + 0.004);
+      out.flashScale = (out.flashScale ?? 0.13) * (def.flash ?? 1);
     }
   }
   k.build(g);

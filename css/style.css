@@ -351,6 +351,7 @@ body.touch.ingame.rotate #rotate-hint { display: flex; }
 .map-card b { font-family: var(--head); font-size: 16px; letter-spacing: 0.03em; }
 #nv-overlay { position: absolute; inset: 0; pointer-events: none; display: none; }
 #app.nv #game { filter: grayscale(1) contrast(1.2) brightness(1.05); }
+#app.termica #game { filter: grayscale(1) contrast(1.15); }
 #app.nv #nv-overlay { display: block; mix-blend-mode: multiply;
   background:
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
@@ -737,3 +738,12 @@ body.touch #health-box #protect { position: absolute; left: 0; bottom: 100%; mar
   body.touch:not(.story) #wind-hud { top: calc(236px + env(safe-area-inset-top, 0px)); }
   body.touch #killfeed { right: 104px; top: 70px; }
 }
+
+/* ---------------- acessórios no arsenal ---------------- */
+.fits { margin: 8px 0 4px; }
+.fits h5 { margin: 10px 0 6px; font-family: var(--head); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); }
+.fits .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fits .chips button { min-height: 40px; padding: 7px 11px; border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.04); color: var(--text); font-family: var(--head); font-size: 13px; cursor: pointer; }
+.fits .chips button:hover { background: rgba(255, 255, 255, 0.1); }
+.fits .chips button.active { border-color: var(--accent); background: var(--accent); color: #17100a; font-weight: 600; }
+.fits .fit-info { margin: 6px 0 0; font-size: 13px; color: var(--muted); min-height: 2.6em; }

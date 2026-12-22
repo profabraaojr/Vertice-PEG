@@ -187,7 +187,7 @@ export class HUD {
     const def = w.def;
     const scoped = p.alive && p.zoomLevel > 0;
     el.scope.classList.add('hidden'); // a luneta é desenhada por ScopeView (js/scope.js)
-    const hideCross = !p.alive || scoped || p.ads > 0.6 || (def.zoom && !scoped) || p.sprintBlend > 0.5;
+    const hideCross = !p.alive || scoped || p.ads > 0.6 || (def.zoom && !scoped && !def.hipCross) || p.sprintBlend > 0.5;
     el.crosshair.classList.toggle('hidden', hideCross);
     el.crosshair.classList.toggle('melee', !!def.melee);
     if (!hideCross) {
@@ -213,7 +213,7 @@ export class HUD {
     this.set('wn', el.wName, def.name);
     this.set('wc', el.wCat, def.category);
     this.set('mag', el.mag, def.melee ? '—' : String(w.mag));
-    this.set('res', el.res, def.melee ? '' : w.infinite ? '/ ∞' : `/ ${w.reserve}`);
+    this.set('res', el.res, def.melee ? '' : (w.infinite ? '/ ∞' : `/ ${w.reserve}`) + (def.gl ? ` · G ${w.gl}` : ''));
     el.mag.classList.toggle('low', !def.melee && w.mag <= Math.ceil(def.mag * 0.25));
     if (w.reloading) {
       el.reload.querySelector('span').textContent = def.beam ? 'RECARREGANDO CÉLULAS' : 'RECARREGANDO';

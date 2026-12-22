@@ -280,6 +280,7 @@ Limites conhecidos: como o jogo roda no navegador, quem altera o próprio jogo a
 | R | Recarregar |
 | 1, 2, 3, Q, roda do mouse | Arma principal, secundária, espada, última arma |
 | Com a espada | Esquerdo corta, direito desfere golpe pesado |
+| G | Lançar granada (com o lança-granadas acoplado) |
 | F | Inspecionar a arma |
 | E | Modo história: voz de prisão (mirando) · segurar para algemar ou libertar refém |
 | X | Óculos de visão noturna (mapa noturno) |
@@ -292,6 +293,8 @@ Limites conhecidos: como o jogo roda no navegador, quem altera o próprio jogo a
 **Modos.** *Equipe contra equipe* (Vanguarda × Sentinela) em rodadas de eliminação, com fase de preparação, cronômetro de 1:55 e vitória por número de rodadas; quando o tempo acaba, vence a equipe com mais sobreviventes ou, em caso de empate, a que tem mais vida somada. *Mata-mata*, todos contra todos, com renascimento em pontos seguros e limite de eliminações ou de tempo. *Treinamento*, com bots que renascem continuamente, munição infinita, estatísticas de precisão e a opção de bots que não revidam.
 
 **Armas.** Vinte e quatro armas, incluindo as armas pesadas restritas (Ciclone R6 e bazuca): pistolas (VP-9 e Brasa .50), submetralhadora (Ratel MK2), rifles de assalto (Tempest AR-K e Kestrel M7), rifles de precisão (Longinus .338, Ferrão .50, Estepe-63, Espectro .338 LM e Horizonte .50 LR), escopeta (Bulldog 12), energia (Manoplas Fulgor) e corpo a corpo (katanas Kaze e Nodachi Raijin). Cada uma tem dano, multiplicador na cabeça, cadência, pente, reserva, tempo de recarga, recuo vertical e horizontal, dispersão (que cresce com movimento, salto e disparos seguidos e diminui agachado ou mirando), queda de dano com a distância, mobilidade, modelo 3D e som próprios.
+
+**Miras e dispositivos de boca.** Em **Seleção de armas**, abaixo da prévia, cada arma aceita uma mira (ferro, ponto vermelho, holográfica, prisma 4×, telescópica 4–9×, LPVO 1–6×, laser, noturna e térmica) e um dispositivo de boca (silenciador, freio, compensador, quebra-chamas, compensador linear, choque, multifunção, reforçador de recuo, lança-granadas). A lista muda conforme a arma: revólveres não aceitam silenciador, o choque é da escopeta e o lança-granadas é dos fuzis. Os efeitos valem de fato: com o silenciador, por exemplo, os bots só ouvem o tiro a 13 m, em vez de 50 m. A escolha fica salva por arma e aparece para os demais na sala online, onde o anfitrião confere cada opção.
 
 **Arsenal ampliado.** Quatro armas curtas (Guará .380, 15 tiros; Flecha .22 Competição, 16 tiros e ponto vermelho; Cobalto 9, 19 tiros e placas azuis; Trovão .357, revólver de 7 tiros), dois fuzis de 5,56 mm (Albatroz 5,56, modular, 600 tiros por minuto; Arraia BP, compacto, com o carregador atrás do gatilho e luneta integrada) e duas facas (Baioneta Serrilha e Moreia Tantō), mais rápidas e de menor alcance que as espadas. Os nomes são fictícios; capacidade, calibre, cano e cadência seguem as fichas de referência, e dano, precisão e recuo foram definidos para o equilíbrio do jogo.
 
@@ -328,6 +331,9 @@ js/physics.js       colisão e raycast contra o cenário
 js/nav.js           A* e suavização de trajetos
 js/guns.js          modelos detalhados das armas (perfis extrudados, materiais, reflexos)
 js/rifles.js        modelos dos rifles Ferrão .50, Estepe-63, Espectro e Horizonte
+js/acessorios.js    miras e dispositivos de boca: dados, armas compatíveis e ficha ajustada
+js/pecas.js         modelos 3D dos acessórios e ponto do laser
+js/termica.js       imagem térmica (corpos em branco)
 js/arsenal.js       modelos das pistolas, do revólver, dos fuzis e das facas do arsenal ampliado
 js/heavy.js         modelos da Ciclone R6 (canos giratórios) e da bazuca
 js/ordnance.js      foguetes, explosões, foto do professor e caixa de armamento

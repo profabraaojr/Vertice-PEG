@@ -25,6 +25,9 @@ export class Player extends Combatant {
     this.bob = 0;
   }
 
+  // miras e dispositivos de boca salvos no arsenal
+  get fits() { return settings.loadout.fit; }
+
   resetView() {
     this.recoilPitch = 0;
     this.recoilYaw = 0;
@@ -207,6 +210,9 @@ export class Player extends Combatant {
     if (w.mag === 0 && !w.reloading && w.cooldown <= 0 && !input.mouse.left && (w.reserve > 0 || w.infinite)) {
       if (w.startReload()) game.audio.reload(def);
     }
+
+    // ---- granada acoplada ----
+    if (def.gl && input.justPressed('KeyG') && canShoot && !this.sprinting && this.switchT <= 0 && !w.reloading) game.launcherFire(this);
 
     // ---- recuperação do recuo ----
     if (w.sinceShot > 0.09) {

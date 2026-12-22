@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { WeaponInstance } from './weapon.js';
 import { WEAPONS } from './config.js';
+import { fitOf } from './acessorios.js';
 import { lerp } from './utils.js';
 
 export const STAND_H = 1.8;
@@ -52,12 +53,23 @@ export class Combatant {
   setLoadout(primaryId, secondaryId, infinite = false, meleeId = 'katana') {
     meleeId = WEAPONS[meleeId] ? meleeId : 'katana';
     this.loadout = { primary: primaryId, secondary: secondaryId, melee: meleeId };
-    this.weapons.primary = primaryId ? new WeaponInstance(WEAPONS[primaryId]) : null;
-    this.weapons.secondary = new WeaponInstance(WEAPONS[secondaryId]);
+    this.weapons.primary = primaryId ? new WeaponInstance(this.defFor(primaryId)) : null;
+    this.weapons.secondary = new WeaponInstance(this.defFor(secondaryId));
     this.weapons.melee = new WeaponInstance(WEAPONS[meleeId]);
     for (const w of [this.weapons.primary, this.weapons.secondary]) if (w) w.infinite = infinite;
     this.slot = this.weapons.primary ? 'primary' : 'secondary';
     this.switchT = 0;
+    this.fitVer = (this.fitVer || 0) + 1;
+  }
+
+  // ficha da arma com os acessórios escolhidos por este combatente
+  defFor(id) { return fitOf(id, this.fits); }
+
+  // acessórios em uso, no formato enviado pela rede
+  usedFits() {
+    const r = {};
+    for (const w of [this.weapons.primary, this.weapons.secondary]) if (w && w.def.fit) r[w.def.id] = w.def.fit;
+    return r;
   }
 
   get weapon() {

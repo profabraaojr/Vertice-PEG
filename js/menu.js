@@ -1,5 +1,6 @@
 // Navegação entre telas, opções de partida, seleção de armas e configurações.
 import { settings, saveSettings, resetSettings } from './settings.js';
+import { OPTICS, MUZZLES, SLOTS, cleanFit, fitted } from './acessorios.js';
 import { WEAPONS, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS, MODE_INFO, weaponStats, TEAMS } from './config.js';
 import { EMBEDDED, BLOCKED_MSG } from './net.js';
 import { MAPS, MAP_IDS } from './map.js';
@@ -19,6 +20,7 @@ export class Menu {
     this.stack = [];
     this.current = 'screen-main';
     this.loSel = { ...settings.loadout };
+    this.loFit = { ...(settings.loadout.fit || {}) };
     this.loContext = 'main';
     this.loFocus = this.loSel.primary;
 
@@ -187,11 +189,12 @@ export class Menu {
     this.loContext = ctx;
     const game = this.app.game;
     this.loSel = ctx === 'ingame' && game.player ? { ...(game.pendingLoadout || game.player.loadout) } : { ...settings.loadout };
+    this.loFit = { ...(settings.loadout.fit || {}) };
     if (!this.loSel.melee) this.loSel.melee = 'katana';
     this.loFocus = this.loSel.primary;
     const btn = $('lo-confirm');
     btn.textContent = ctx === 'play' ? 'Iniciar partida' : ctx === 'ingame' ? 'Equipar e voltar' : 'Salvar';
-    let note = 'Escolha uma arma principal, uma pistola e uma espada.';
+    let note = 'Escolha uma arma principal, uma pistola e uma lâmina. Abaixo da prévia, troque a mira e a boca do cano.';
     if (ctx === 'ingame' && !game.canChangeLoadoutNow()) note = 'Fora da fase de preparação: a escolha valerá na próxima rodada.';
     else if (ctx === 'ingame' && game.config.mode === 'ffa') note = 'Nos primeiros segundos após renascer a troca é imediata; depois, vale no próximo renascimento.';
     $('loadout-note').textContent = note;
@@ -200,7 +203,7 @@ export class Menu {
     this.previewAuto = 0;
     requestAnimationFrame(() => {
       // miniaturas 3D dos cartões (desenhadas uma vez por abertura)
-      document.querySelectorAll('.wcard').forEach((c) => this.app.preview.render(WEAPONS[c.dataset.id], c.querySelector('canvas'), 0.32, 0.1));
+      document.querySelectorAll('.wcard').forEach((c) => this.app.preview.render(this.fitDef(c.dataset.id), c.querySelector('canvas'), 0.32, 0.1));
       this.renderLoadout();
     });
   }
@@ -213,11 +216,42 @@ export class Menu {
     this.renderDetail();
   }
 
+  fitDef(id) { return fitted(WEAPONS[id], this.loFit && this.loFit[id]); }
+
+  // escolha de mira e de dispositivo de boca da arma em foco
+  renderFits(box, id) {
+    const s = SLOTS[id], root = box.querySelector('.fits');
+    if (!s) { root.remove(); return; }
+    const cur = cleanFit(id, this.loFit[id]), base = WEAPONS[id];
+    for (const [k, title, table, list, orig] of [['o', 'Mira', OPTICS, s.o, base.optic], ['m', 'Boca do cano', MUZZLES, s.m, base.suppressed ? 'Supressor original' : 'Original']]) {
+      if (!list.length) continue;
+      const h = document.createElement('h5'), row = document.createElement('div'), info = document.createElement('p');
+      h.textContent = title; row.className = 'chips'; info.className = 'fit-info';
+      info.textContent = cur[k] ? table[cur[k]].info : k === 'o' ? `Original: ${orig}.` : 'Sem acessório.';
+      for (const x of ['', ...list]) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.fit = `${k}:${x}`;
+        b.textContent = x ? table[x].name : 'Original';
+        b.classList.toggle('active', cur[k] === x);
+        b.setAttribute('aria-pressed', String(cur[k] === x));
+        b.addEventListener('click', () => {
+          this.app.audio.uiClick();
+          this.loFit[id] = { ...cur, [k]: x };
+          const card = document.querySelector(`.wcard[data-id="${id}"] canvas`);
+          if (card) this.app.preview.render(this.fitDef(id), card, 0.32, 0.1);
+          this.renderDetail();
+        });
+        row.appendChild(b);
+      }
+      root.append(h, row, info);
+    }
+  }
+
   renderDetail() {
-    const def = WEAPONS[this.loFocus] || WEAPONS[this.loSel.primary];
+    const def = this.fitDef(WEAPONS[this.loFocus] ? this.loFocus : this.loSel.primary);
     const box = $('lo-detail');
     const st = weaponStats(def);
-    box.innerHTML = `<div class="cat"></div><h3></h3><canvas id="lo-preview" title="Arraste para girar"></canvas><p></p><div class="bars"></div><div class="specs"></div>`;
+    box.innerHTML = `<div class="cat"></div><h3></h3><canvas id="lo-preview" title="Arraste para girar"></canvas><div class="fits"></div><p></p><div class="bars"></div><div class="specs"></div>`;
     this.previewDef = def;
     const cv = box.querySelector('canvas');
     cv.addEventListener('pointerdown', (e) => { this.previewDrag = { x: e.clientX, yaw: this.previewYaw }; cv.setPointerCapture(e.pointerId); });
@@ -228,6 +262,7 @@ export class Menu {
     box.querySelector('.cat').textContent = def.category;
     box.querySelector('h3').textContent = def.name;
     box.querySelector('p').textContent = def.desc;
+    this.renderFits(box, def.id);
     const bars = box.querySelector('.bars');
     for (const [k, v] of Object.entries(st)) {
       const row = document.createElement('div');
@@ -248,6 +283,7 @@ export class Menu {
     ] : [
       ['Calibre', def.caliber || '—'],
       ['Mira', def.optic || '—'],
+      ...(def.muzzleName ? [['Boca do cano', def.muzzleName]] : []),
       ['Distância prevista', def.rangeText || '—'],
       ...[['Alcance eficaz (real)', def.effective], ['Peso', def.weight], ['Cano', def.barrel], ['Comprimento', def.length], ['Acabamento', def.finish]].filter((x) => x[1]),
       ['Dano', def.pellets > 1 ? `${def.damage} × ${def.pellets}` : def.damage],
@@ -256,7 +292,7 @@ export class Menu {
       ['Recarga', `${def.reload.toFixed(1)} s`],
       ['Ação', def.rocket ? 'Foguete com explosão em área' : def.spin ? 'Rotativa (gira antes de disparar)' : def.beam ? 'Feixe perfurante' : def.auto ? 'Automático' : def.action === 'bolt' ? 'Ferrolho' : def.pellets > 1 ? 'Bombeamento' : 'Semiautomático'],
       ...(def.heavy ? [['Onde usar', def.id === 'm134' ? 'Modo história e treino; nas partidas, quem achar a foto do professor' : 'Modo história e treino; nas partidas, quem achar a caixa de armamento']] : []),
-      ...(def.zoom ? [['Ampliações', def.zoom.map((f) => `${Math.round(80 / f)}×`).join(' · ')]] : []),
+      ...(def.zoom ? [['Ampliações', def.zoom.map((f, i) => `${String(Math.round(800 / f) / 10).replace('.', ',')}×${def.zoomModes ? ` ${def.zoomModes[i] === 'termica' ? 'térmica' : 'noturna'}` : ''}`).join(' · ')]] : []),
       ['Mobilidade', `${Math.round(def.speed * 100)}%`],
     ];
     const sp = box.querySelector('.specs');
@@ -273,7 +309,7 @@ export class Menu {
   }
 
   confirmLoadout() {
-    settings.loadout = { ...this.loSel };
+    settings.loadout = { ...this.loSel, fit: { ...this.loFit } };
     saveSettings();
     if (this.loContext === 'play') {
       this.app.startMatch(this.matchConfig());

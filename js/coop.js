@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Proxy } from './remote.js';
 import { Player } from './player.js';
+import { cleanFits } from './acessorios.js';
 import { TEAMS, WEAPONS, safePrimary, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS } from './config.js';
 import { HeavyPickups } from './ordnance.js';
 import { settings } from './settings.js';
@@ -46,6 +47,7 @@ export function installCoop(Game) {
     const r = new Proxy({ id: 100 + peer.id, name: pname, team, color, peerId: peer.id, look: peer.look ? sanitizeLook(peer.look, peer.name) : null });
     r.look = peer.look ? sanitizeLook(peer.look, peer.name) : null;
     const lo = peer.loadout || {};
+    r.fits = cleanFits(lo.fit, [lo.primary, lo.secondary]);
     r.setLoadout((PRIMARY_IDS.includes(lo.primary) || HEAVY_IDS.includes(lo.primary)) ? safePrimary(lo.primary, this.config.mode) : 'tempest', SECONDARY_IDS.includes(lo.secondary) ? lo.secondary : 'vp9', this.config.mode === 'training', MELEE_IDS.includes(lo.melee) ? lo.melee : 'katana');
     r.netWeapon = r.weapons.primary ? r.weapons.primary.def : r.weapons.secondary.def;
     r.addNameTag(r.name, TEAMS[team] ? TEAMS[team].css : '#ffffff');
@@ -57,7 +59,7 @@ export function installCoop(Game) {
     return this.combatants.map((c) => ({
       id: c.id, name: c.isPlayer ? this.net.myName : c.name, team: c.team, color: c.color,
       peer: c.isRemote ? c.peerId : null, kind: c.isPlayer ? 'host' : c.isRemote ? 'guest' : 'bot',
-      look: c.isPlayer ? activeLook() : c.look || null,
+      look: c.isPlayer ? activeLook() : c.look || null, ft: c.usedFits(),
     }));
   };
 
@@ -116,6 +118,14 @@ export function installCoop(Game) {
     return !!(r.heavy && r.heavy.weapon === id);
   };
 
+  // ficha da arma com os acessórios de quem a usa
+  P.defOf = function (r, id) {
+    if (id === 'gl40') return WEAPONS.gl40;
+    if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(WEAPONS, id)) return null;
+    for (const w of [r.weapons.primary, r.weapons.secondary]) if (w && w.def.id === id) return w.def;
+    return r.defFor(id);
+  };
+
   P.hostHandle = function (peerId, msg) {
     if (!this.active) return;
     const r = this.combatants.find((c) => c.isRemote && c.peerId === peerId);
@@ -140,11 +150,24 @@ export function installCoop(Game) {
       }
       case 'fire': {
         if (!r.alive || !this.canShoot(r)) return;
-        const def = WEAPONS[msg.w];
-        if (!def || def.melee || !this.remoteMayUse(r, def.id)) return; // arma fora do equipamento (ou pesada sem a foto/caixa)
+        const def = this.defOf(r, msg.w);
+        const pw = r.weapons.primary, gl = def === WEAPONS.gl40; // granada acoplada: só com o acessório, duas por vida
+        if (gl && !(pw && pw.gl > 0 && this.time - (r.lastGl ?? -99) > 0.9)) return;
+        if (!def || def.melee || (!gl && !this.remoteMayUse(r, def.id))) return; // arma fora do equipamento (ou pesada sem a foto/caixa)
         if (!vec3(msg.o, 400) || !Array.isArray(msg.d) || !msg.d.length) return;
         const dirs = msg.d.slice(0, Math.max(1, def.pellets)).filter((dd) => vec3(dd, 2) && Math.hypot(dd[0], dd[1], dd[2]) > 0.5);
         if (!dirs.length) return;
+        if (gl) {
+          pw.gl--;
+          r.lastGl = this.time;
+          r.spawnProtect = 0;
+          r.shots++;
+          _o.set(msg.o[0], msg.o[1], msg.o[2]);
+          if (_o.distanceTo(r.pos) > 3) _o.set(r.pos.x, r.pos.y + r.eyeHeight(), r.pos.z);
+          this.ordnance.launch(r, _o.clone(), _d.set(dirs[0][0], dirs[0][1], dirs[0][2]).normalize().clone(), def);
+          r.spottedUntil = this.time + 1.2;
+          break;
+        }
         // cadência: intervalo mínimo entre disparos da mesma arma (25% de tolerância para a rede)
         const ammo = (r.ammoNet || (r.ammoNet = {}))[def.id] || (r.ammoNet[def.id] = { mag: def.mag, last: -99 });
         const gap = this.time - ammo.last;
@@ -176,8 +199,8 @@ export function installCoop(Game) {
         }
         if (def.pellets > 1 && r.hits > hitsBefore) r.hits = hitsBefore + 1;
         this.fxEndShot(r, def, r.model.muzzleWorld(_m));
-        r.spottedUntil = this.time + 1.2;
-        this.noise(_o, 50, r);
+        r.spottedUntil = Math.max(r.spottedUntil, this.time + 1.2 * (def.spotted ?? 1));
+        this.noise(_o, def.noise ?? 50, r);
         break;
       }
       case 'melee': {
@@ -198,6 +221,7 @@ export function installCoop(Game) {
         const okP = (PRIMARY_IDS.includes(msg.primary) || HEAVY_IDS.includes(msg.primary)) ? safePrimary(msg.primary, this.config.mode) : 'tempest';
         const okS = SECONDARY_IDS.includes(msg.secondary) ? msg.secondary : 'vp9';
         const okM = MELEE_IDS.includes(msg.melee) ? msg.melee : 'katana';
+        r.fits = cleanFits(msg.fit, [okP, okS]);
         r.setLoadout(okP, okS, this.config.mode === 'training', okM);
         r.heavy = null; r.heavyPrev = null; r.ammoNet = {};
         break;
@@ -223,6 +247,8 @@ export function installCoop(Game) {
     this.snapT = (this.snapT || 0) - dt;
     if (this.snapT > 0) return;
     this.snapT = SNAP_DT;
+    // acessórios trocados durante a partida
+    for (const c of this.combatants) if (c.fitVer !== c.fitSent) { c.fitSent = c.fitVer; this.net.broadcast({ t: 'fits', id: c.id, f: c.usedFits() }); }
     const t = this.time;
     const e = this.combatants.map((c) => [
       c.id, r2(c.pos.x), r2(c.pos.y), r2(c.pos.z), r3(c.yaw), r3(c.pitch), r2(c.crouchT), c.alive ? 1 : 0,
@@ -278,6 +304,7 @@ export function installCoop(Game) {
         this.combatants.push(p);
       } else {
         const c = new Proxy({ id: rr.id, name: rr.name, team: rr.team, color: rr.color, look: rr.look ? sanitizeLook(rr.look, rr.name) : null });
+        c.fits = cleanFits(rr.ft, Object.keys(rr.ft || {}));
         c.alive = false;
         if (rr.kind !== 'bot') c.addNameTag(rr.name, TEAMS[rr.team] ? TEAMS[rr.team].css : '#ffffff');
         this.scene.add(c.model.root);
@@ -323,6 +350,11 @@ export function installCoop(Game) {
           c.applyPosture(e[20] ?? 1, e[14]);
           if (e[16]) c.spotted = { [p.team]: this.time + 0.6 };
         }
+        break;
+      }
+      case 'fits': {
+        const c = this.byId(msg.id);
+        if (c && c !== p) c.fits = cleanFits(msg.f, Object.keys(msg.f || {}));
         break;
       }
       case 'spawn': {
@@ -406,12 +438,12 @@ export function installCoop(Game) {
     const c = this.byId(f.id);
     const L = this.listenerPos;
     if (f.k === 's') {
-      const def = WEAPONS[f.w];
+      const def = WEAPONS[f.w] && (c ? c.defFor(f.w) : WEAPONS[f.w]);
       if (!def) return;
       _m.set(f.m[0], f.m[1], f.m[2]);
       const first = f.e[0];
       _d.set(first ? first[0] - _m.x : 0, first ? first[1] - _m.y : 0, first ? first[2] - _m.z : -1).normalize();
-      this.effects.muzzle(_m, _d, !!def.beam);
+      if ((def.flash ?? 1) > 0.05) this.effects.muzzle(_m, _d, !!def.beam);
       if (L.distanceToSquared(_m) < 120 * 120) this.audio.shot(def.sound, _m, 1);
       f.e.forEach((e, i) => {
         _e.set(e[0], e[1], e[2]);
@@ -426,7 +458,7 @@ export function installCoop(Game) {
           if (def.beam) this.effects.energyHit(_e, _d); else this.effects.blood(_e, _d, false);
         }
       });
-      if (c) c.spottedUntil = this.time + 1.2;
+      if (c) c.spottedUntil = Math.max(c.spottedUntil, this.time + 1.2 * (def.spotted ?? 1));
     } else if (f.k === 'rk') {
       this.ordnance.remoteRocket(f);
     } else if (f.k === 'ex') {
@@ -483,7 +515,7 @@ export function installCoop(Game) {
   P.clientSetLoadout = function (primary, secondary, melee) {
     const p = this.player;
     const mode = this.config.mode;
-    this.net.toHost({ t: 'loadout', primary, secondary, melee });
+    this.net.toHost({ t: 'loadout', primary, secondary, melee, fit: settings.loadout.fit });
     const immediate = mode === 'training' || (mode === 'team' && this.phase === 'freeze');
     if (immediate && p.alive) {
       p.setLoadout(primary, secondary, mode === 'training', melee);

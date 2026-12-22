@@ -30,6 +30,39 @@ const RETICLES = {
       }
     }
   },
+  // prisma 4×: chevron vermelho iluminado e marcas de queda abaixo dele
+  prisma(ctx, cx, cy, mil, R, ink) {
+    const q = Math.max(mil, R / 150), red = ink === '#0b0c0d' ? '#ff2a1a' : ink;
+    ctx.strokeStyle = red; ctx.lineWidth = Math.max(2, q * 0.9); ctx.lineJoin = 'miter';
+    ctx.beginPath(); ctx.moveTo(cx - 4 * q, cy + 6 * q); ctx.lineTo(cx, cy); ctx.lineTo(cx + 4 * q, cy + 6 * q); ctx.stroke();
+    ctx.fillStyle = ink;
+    const lw = Math.max(1.2, q * 0.3);
+    ctx.fillRect(cx - lw / 2, cy + 9 * q, lw, 30 * q);
+    [8, 6.4, 5, 4].forEach((w, i) => ctx.fillRect(cx - w * q / 2, cy + (13 + i * 7) * q, w * q, lw));
+    for (const s of [-1, 1]) ctx.fillRect(s < 0 ? cx - R : cx + R * 0.62, cy - q * 0.8, R * 0.38, q * 1.6);
+  },
+  // LPVO: ponto central aceso, ferradura e cruz fina com marcas
+  lpvo(ctx, cx, cy, mil, R, ink) {
+    const q = Math.max(mil, R / 170), red = ink === '#0b0c0d' ? '#ff2a1a' : ink;
+    ctx.strokeStyle = red; ctx.lineWidth = Math.max(2, q * 0.8);
+    ctx.beginPath(); ctx.arc(cx, cy, 9 * q, Math.PI * 0.75, Math.PI * 2.25); ctx.stroke();
+    ctx.fillStyle = red; ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, q * 0.7), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = ink;
+    const lw = Math.max(1.1, q * 0.25), post = Math.max(3, q * 1.4);
+    for (const s of [-1, 1]) { ctx.fillRect(s < 0 ? cx - 45 * q : cx + 12 * q, cy - lw / 2, 33 * q, lw); ctx.fillRect(s < 0 ? cx - R : cx + 45 * q, cy - post / 2, R - 45 * q, post); }
+    ctx.fillRect(cx - lw / 2, cy + 12 * q, lw, 33 * q);
+    ctx.fillRect(cx - post / 2, cy + 45 * q, post, R - 45 * q);
+    for (let i = 0; i < 4; i++) { const w = (7 - i) * q; ctx.fillRect(cx - w / 2, cy + (17 + i * 7) * q, w, lw); for (const s of [-1, 1]) ctx.fillRect(cx + s * (17 + i * 7) * q, cy - 1.6 * q, lw, 3.2 * q); }
+  },
+  // digital: cruz aberta e cantos, para a mira noturna e térmica
+  digital(ctx, cx, cy, mil, R, ink) {
+    const q = R / 150, lw = Math.max(1.6, q * 0.9);
+    ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.lineWidth = lw;
+    for (const s of [-1, 1]) { ctx.fillRect(s < 0 ? cx - 40 * q : cx + 8 * q, cy - lw / 2, 32 * q, lw); ctx.fillRect(cx - lw / 2, s < 0 ? cy - 40 * q : cy + 8 * q, lw, 32 * q); }
+    ctx.fillRect(cx - lw * 0.8, cy - lw * 0.8, lw * 1.6, lw * 1.6);
+    const e = 62 * q, k = 14 * q;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + a * e, cy + b * (e - k)); ctx.lineTo(cx + a * e, cy + b * e); ctx.lineTo(cx + a * (e - k), cy + b * e); ctx.stroke(); }
+  },
   // chevrons (Estepe-63; id interno 'pso'): chevron principal, três chevrons de correção, escala de deriva e curva de distância
   pso(ctx, cx, cy, mil, R, ink) {
     const lw = Math.max(1.8, mil * 0.08);
@@ -117,11 +150,11 @@ export class ScopeView {
     this.root.style.setProperty('--r', `${R}px`);
     this.root.style.setProperty('--sx', `${this.shift.x * R * 0.06}px`);
     this.root.style.setProperty('--sy', `${this.shift.y * R * 0.06}px`);
-    this.mag.textContent = `${(baseFov / fov).toFixed(1).replace('.0', '')}×`;
+    this.mag.textContent = `${(baseFov / fov).toFixed(1).replace('.0', '')}×${def.zoomModes ? (this.mode === 'noturna' ? ' · NOTURNA' : ' · TÉRMICA') : ''}`;
     // retículo redesenhado só quando muda a ampliação ou o tamanho da tela
     // segundo plano focal: calibrado na ampliação máxima; primeiro plano (FFP): acompanha a ampliação
     const calib = def.reticleFFP ? Math.round(fov * 20) / 20 : Math.min(...(def.zoom || [fov]));
-    const key = `${W}x${H}@${calib}:${def.id}`;
+    const key = `${W}x${H}@${calib}:${def.key || def.id}`;
     if (key === this.key) return;
     this.key = key;
     const c = this.canvas;
@@ -146,7 +179,7 @@ export class ScopeView {
     draw(ctx, cx, cy, mil, R, '#d8d4c4');
     ctx.translate(-0.6, -0.6);
     ctx.globalAlpha = 1;
-    draw(ctx, cx, cy, mil, R, '#0b0c0d');
+    draw(ctx, cx, cy, mil, R, def.zoomModes ? '#ffd9d0' : '#0b0c0d');
     ctx.restore();
   }
 }

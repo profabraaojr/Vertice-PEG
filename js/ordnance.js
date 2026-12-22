@@ -68,7 +68,8 @@ export class Ordnance {
     g.scene.add(mesh);
     const r = { id: id || this.seq++, shooter, def, pos: mesh.position, vel: d.clone().multiplyScalar(rk.speed), life: rk.life, age: 0, mesh, visual };
     this.rockets.push(r);
-    if (!visual) g.fxPush({ k: 'rk', id: -1, rid: r.id, p: [o.x, o.y, o.z], d: [d.x, d.y, d.z] });
+    if (!visual) g.fxPush({ k: 'rk', id: -1, rid: r.id, p: [o.x, o.y, o.z], d: [d.x, d.y, d.z], w: def.id });
+    if (rk.small) { mesh.scale.setScalar(0.55); g.audio.shot(def.sound, shooter && shooter.isPlayer ? null : o, 1); return r; }
     g.audio.rocketLaunch(shooter && shooter.isPlayer ? null : o);
     // sopro traseiro
     const back = _b.copy(o).addScaledVector(d, -0.7);
@@ -187,7 +188,7 @@ export class Ordnance {
 
   // Convidado: eventos enviados pelo anfitrião.
   remoteRocket(f) {
-    const def = WEAPONS.rpg;
+    const def = f.w === 'gl40' ? WEAPONS.gl40 : WEAPONS.rpg;
     this.launch(null, new THREE.Vector3(...f.p), new THREE.Vector3(...f.d).normalize(), def, true, f.rid);
   }
 

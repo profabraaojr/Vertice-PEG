@@ -7,7 +7,7 @@ import { gunMat as mat, railPts, triggerGuard } from './guns.js';
 export const RIFLE_TYPES = new Set(['m82', 'svd', 'spectre', 'lr50']);
 
 // luneta genérica: tubo de 30/34 mm, sino da objetiva, ocular, torres e lentes
-function bigScope(k, o) {
+export function bigScope(k, o) {
   const { u0, u1, y, tube = 0.0155, obj = 0.03, objLen = 0.075, eye = 0.019, x = 0 } = o;
   const body = mat('gunmetal', o.color || 0x1d1f22);
   const grip = mat('rubber', 0x141516);
@@ -33,7 +33,7 @@ function bigScope(k, o) {
 }
 
 // argolas de montagem sobre trilho
-function rings(k, us, y, yRail, w = 0.03) {
+export function rings(k, us, y, yRail, w = 0.03) {
   const gm = mat('gunmetal', 0x26282c);
   for (const u of us) {
     k.box(w, y - yRail, 0.02, 0, (y + yRail) / 2 - 0.004, u, gm, { b: 0.002 });
@@ -62,9 +62,11 @@ export function buildRifle(md, k, out, sub, M) {
       k.tube(0.03, 0.62, 0.78, 0.064, recv, { seg: 20 });
       for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) k.box(0.002, 0.018, 0.02, sx * 0.0302, 0.064, 0.645 + i * 0.035, bore, { b: 0 });
       k.tube(0.0175, 0.78, 1.02, 0.064, steelDark, { r2: 0.016, seg: 20 });
+      if (md.stockMuzzle) {
       k.fprof([[-0.016, -0.026], [0.016, -0.026], [0.042, 0.0], [0.016, 0.028], [-0.016, 0.028], [-0.042, 0.0]], 1.02, 1.11, recv, { y: 0.064, b: 0.004 });
       for (const sx of [-1, 1]) for (const u of [1.04, 1.075]) k.box(0.012, 0.03, 0.022, sx * 0.034, 0.064, u, bore, { b: 0 });
       k.disc(0.009, 1.111, 0.064, bore);
+      }
       // bipé recolhido sob a camisa
       k.box(0.05, 0.016, 0.03, 0, 0.026, 0.66, gunmetal, { b: 0.003 });
       for (const sx of [-1, 1]) {
@@ -90,8 +92,10 @@ export function buildRifle(md, k, out, sub, M) {
         s.prof([[-0.36, 0.105], [-0.37, 0.13], [-0.5, 0.13], [-0.51, 0.105]], 0.04, dark, { b: 0.008, bs: 2 });
         s.box(0.058, 0.17, 0.035, 0, 0.012, -0.56, rubber, { b: 0.008 });
       }));
+      if (md.stockOptic) {
       rings(k, [-0.06, 0.18], 0.142, 0.108);
       bigScope(k, { u0: -0.11, u1: 0.32, y: 0.142, obj: 0.029, objLen: 0.075 });
+      }
       out.sightY = 0.142;
       out.muzzle.position.set(0, 0.064, -1.12);
       out.flashScale = 0.34;
@@ -112,9 +116,11 @@ export function buildRifle(md, k, out, sub, M) {
       k.box(0.022, 0.04, 0.026, 0, 0.05, 0.56, steel, { b: 0.004 });
       // cano longo e quebra-chamas com fendas
       k.tube(0.009, 0.2, 0.8, 0.034, gunmetal, { r2: 0.0085 });
+      if (md.stockMuzzle) {
       k.tube(0.0125, 0.78, 0.85, 0.034, steel, { seg: 16 });
       for (let i = 0; i < 5; i++) k.box(0.0262, 0.004, 0.034, 0, 0.034, 0.815, bore, { b: 0, rz: (i * Math.PI) / 5 });
       k.disc(0.0065, 0.8505, 0.034, bore);
+      }
       k.box(0.004, 0.03, 0.012, 0, 0.055, 0.74, steel, { b: 0.001 }); // massa de mira
       // carregador curvo de 10
       out.mag = sub((s) => {
@@ -126,11 +132,13 @@ export function buildRifle(md, k, out, sub, M) {
       out.slide = sub((s) => { s.cylX(0.006, 0.026, 0.032, 0.05, 0.11, steelDark); s.sphere(0.008, 0.046, 0.05, 0.11, steelDark); });
       // luneta lateral de chevrons (montada à esquerda), com para-sol e protetor de borracha
       const px = -0.034, py = 0.112;
+      if (md.stockOptic) {
       k.box(0.016, 0.05, 0.12, -0.026, 0.07, 0.02, gunmetal, { b: 0.003 }); // trilho lateral e base
       k.box(0.022, 0.034, 0.05, px, 0.09, 0.03, gunmetal, { b: 0.004 });
       bigScope(k, { u0: -0.1, u1: 0.16, y: py, x: px, tube: 0.0135, obj: 0.021, objLen: 0.05, eye: 0.018, turret: 0.03, turretR: 0.012, shade: 0.04 });
       k.tube(0.021, -0.16, -0.14, py, rubber, { x: px, r2: 0.019, seg: 20 }); // protetor de olho
       k.box(0.014, 0.024, 0.026, px - 0.022, py, 0.06, gunmetal, { b: 0.004 }); // compartimento da pilha
+      }
       // coronha vazada (punho integrado) com apoio de rosto
       out.stock.push(sub((s) => {
         s.prof([[-0.12, 0.05], [-0.42, 0.06], [-0.44, 0.045], [-0.44, -0.07], [-0.4, -0.075], [-0.2, -0.03], [-0.1, -0.012], [-0.07, -0.11], [-0.03, -0.115], [-0.02, -0.01], [-0.06, 0.0], [-0.12, 0.004]], 0.036, wood, { b: 0.008, bs: 2, holes: [[[-0.15, 0.03], [-0.36, 0.035], [-0.36, -0.03], [-0.22, -0.01], [-0.12, -0.0]]] });
@@ -179,11 +187,12 @@ export function buildRifle(md, k, out, sub, M) {
         s.prof([[-0.16, 0.06], [-0.4, 0.06], [-0.42, 0.045], [-0.42, -0.07], [-0.39, -0.075], [-0.33, -0.02], [-0.2, 0.0], [-0.16, 0.02]], 0.044, fde, { b: 0.007, holes: [[[-0.2, 0.04], [-0.33, 0.04], [-0.33, 0.0], [-0.22, 0.012]]] });
         s.prof([[-0.2, 0.06], [-0.205, 0.088], [-0.34, 0.088], [-0.345, 0.06]], 0.034, black, { b: 0.008, bs: 2 });
         s.box(0.048, 0.13, 0.016, 0, -0.005, -0.428, rubber, { b: 0.004 });
-        s.tube(0.006, -0.33, -0.33, -0.07, alu, { seg: 8 });
-        s.cylY(0.006, 0.07, 0, -0.1, -0.33, alu);
+        s.cylY(0.006, 0.13, 0, -0.07, -0.33, alu);
       }));
+      if (md.stockOptic) {
       rings(k, [-0.04, 0.14], 0.122, 0.086);
       bigScope(k, { u0: -0.1, u1: 0.29, y: 0.122, obj: 0.028, objLen: 0.07, parallax: true });
+      }
       out.sightY = 0.122;
       out.muzzle.position.set(0, 0.046, -0.91);
       out.flashScale = 0.05; // supressor: clarão quase invisível
@@ -203,12 +212,14 @@ export function buildRifle(md, k, out, sub, M) {
       k.tube(0.024, -0.12, 0.22, 0.064, steel, { seg: 24 });
       k.tube(0.019, 0.7, 1.22, 0.06, steel, { r2: 0.0165, seg: 20 });
       for (let i = 0; i < 6; i++) k.box(0.002, 0.005, 0.45, Math.cos((i * Math.PI) / 3) * 0.018, 0.06 + Math.sin((i * Math.PI) / 3) * 0.018, 0.96, black, { b: 0, rz: (i * Math.PI) / 3 });
+      if (md.stockMuzzle) {
       k.tube(0.028, 1.22, 1.33, 0.06, steel, { seg: 24 });
       for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         k.cylX(0.0045, 0.004, Math.cos(a) * 0.0285, 0.06 + Math.sin(a) * 0.0285, 1.245 + r * 0.03, black, { seg: 6 });
       }
       k.disc(0.01, 1.3305, 0.06, bore);
+      }
       // bipé estendido para a frente e punho
       k.box(0.06, 0.018, 0.03, 0, 0.014, 0.66, black, { b: 0.003 });
       for (const sx of [-1, 1]) k.tube(0.008, 0.66, 0.98, 0.014, steel, { x: sx * 0.026, seg: 10 });
@@ -229,13 +240,15 @@ export function buildRifle(md, k, out, sub, M) {
         s.prof([[-0.12, 0.064], [-0.46, 0.07], [-0.48, 0.05], [-0.48, -0.085], [-0.44, -0.09], [-0.36, -0.03], [-0.2, -0.006], [-0.12, 0.004]], 0.05, od, { b: 0.008, holes: [[[-0.18, 0.045], [-0.38, 0.05], [-0.38, 0.0], [-0.22, 0.014]]] });
         s.prof([[-0.2, 0.07], [-0.205, 0.105], [-0.4, 0.105], [-0.405, 0.07]], 0.038, black, { b: 0.008, bs: 2 });
         s.box(0.056, 0.17, 0.022, 0, -0.008, -0.49, rubber, { b: 0.006 });
-        s.cylY(0.007, 0.09, 0, -0.13, -0.4, steel);
+        s.cylY(0.007, 0.135, 0, -0.1075, -0.4, steel);
         s.cylY(0.012, 0.012, 0, -0.18, -0.4, black);
       }));
       // luneta gigante 6–50× com parasol, nível de bolha e roda de paralaxe
+      if (md.stockOptic) {
       rings(k, [-0.06, 0.2], 0.142, 0.095, 0.034);
       bigScope(k, { u0: -0.12, u1: 0.4, y: 0.142, tube: 0.017, obj: 0.034, objLen: 0.09, eye: 0.02, parallax: true, shade: 0.07, turretR: 0.016 });
       k.box(0.008, 0.006, 0.018, -0.024, 0.128, -0.06, mat('glass', 0x2f6a34), { b: 0.002 }); // nível de bolha
+      }
       out.sightY = 0.142;
       out.muzzle.position.set(0, 0.06, -1.34);
       out.flashScale = 0.3;
