@@ -1,7 +1,8 @@
 // Centro de Treinamento: estande de tiro de longa distância e dojô de cortes em bambu.
 //
-// Estande: alvos de aço com anéis a 25, 50, 100, 150 e 200 m. No modo realista, o projétil
-// cai com a gravidade (arma zerada a 100 m) e é desviado pelo vento indicado na biruta.
+// Estande: alvos de aço com anéis a 25, 50, 100, 150 e 200 m (pista extrema: 500 a 2.000 m).
+// Todo disparo é um projétil em voo (js/balistica.js): gravidade, arrasto e vento agem a cada passo,
+// e o acerto acontece onde e quando a trajetória encontra a placa, o poste, o muro ou o chão.
 // Dojô: suportes de bambu cortados pela espada na altura da mira; golpe leve corta na diagonal
 // (alternando o lado) e golpe pesado corta na horizontal.
 import * as THREE from 'three';
@@ -9,16 +10,22 @@ import { settings, saveSettings } from './settings.js';
 import { RANGE, cellToWorld } from './map.js';
 import { pick, rand, shuffle } from './utils.js';
 import * as TX from './textures.js';
-import { ballisticsOf, WIND_SCENARIOS } from './wind.js';
+import { WIND_SCENARIOS } from './wind.js';
+import { G, STEP, advance, loadOf, profile, zeroAngle } from './balistica.js';
 
-const G = 9.81;
 const SOUND = 343; // m/s: o "tim" do aço chega depois do disparo nas distâncias longas
 const _p = new THREE.Vector3();
 const EXTREME = [500, 1000, 1500, 2000];
 // birutas maiores ao longo da pista extrema (x, z), legíveis pela luneta
 export const EXTREME_SOCKS = [[-34, -417], [36, -777], [-40, -1267], [44, -1777]];
-const ZEROS = [100, 200, 300, 500, 800, 1000, 1200, 1500, 2000];
+const ZEROS = [25, 50, 100, 200, 300, 500, 800, 1000, 1200, 1500, 2000];
+const CHUNK = STEP * 4; // trecho de voo conferido por vez contra o cenário (cerca de 7 m)
+const PLATE_KG = 78.5; // aço de 10 mm: massa por m²
 const _n = new THREE.Vector3(0, 0, 1);
+const _z = new THREE.Vector3(0, 0, 1);
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _v = new THREE.Vector3();
+const br = (v, d = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const meters = (v) => (Math.abs(v) < 1 ? `${Math.round(Math.abs(v) * 100)} cm` : `${br(Math.abs(v))} m`);
 
 
 export function trainingBest() {
@@ -57,11 +64,12 @@ export class Training {
     this.cfg = cfg;
     this.area = cfg.area === 'dojo' ? 'dojo' : 'range';
     this.challenge = cfg.variant === 'challenge';
-    this.real = cfg.ballistics === 'real';
     // pista extrema: alvos de 500 a 2.000 m além da barreira, impacto com atraso (tempo de voo)
     this.extreme = this.area === 'range' && cfg.lane === 'extreme';
     this.distances = this.extreme ? EXTREME : RANGE.distances;
-    this.zeroSel = null; // zeragem escolhida no painel (null = a da arma)
+    this.zeroSel = {}; // zeragem escolhida no painel, por arma (sem escolha = a da arma)
+    this.bullets = [];
+    this.lastTrigger = -1;
     this.puffs = [];
     this.hidden = [];
     this.objects = [];
@@ -83,7 +91,7 @@ export class Training {
     if (this.extreme) this.buildExtreme();
     this.buildPlates();
     this.buildStalks();
-    if (this.real && this.area === 'range') {
+    if (this.area === 'range') {
       this.onKey = (e) => { if (e.code === 'KeyZ' && this.game.active && !e.repeat) this.cycleZero(); };
       window.addEventListener('keydown', this.onKey);
     }
@@ -122,7 +130,7 @@ export class Training {
         const z = RANGE.fireZ - d;
         const grp = new THREE.Group();
         grp.position.set(x, 0, z);
-        const hingeY = 1.55 + R;
+        const hingeY = Math.max(1.55 + R, 2 * R + 0.55); // a placa inteira fica acima do chão
         for (const sx of [-1, 1]) {
           const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08 * (1 + R), hingeY + 0.1, 0.08 * (1 + R)), post);
           leg.position.set(sx * (R + 0.15), (hingeY + 0.1) / 2, 0);
@@ -149,7 +157,7 @@ export class Training {
         pivot.add(glow);
         g.scene.add(grp);
         this.objects.push(grp);
-        this.plates.push({ d, x, z, R, cy: hingeY - 0.2 - R, pivot, glow, swing: 0, vel: 0, hits: [] });
+        this.plates.push({ d, x, z, R, cy: hingeY - 0.2 - R, hingeY, pivot, glow, swing: 0, vel: 0, hits: [] });
       }
     }
   }
@@ -206,23 +214,40 @@ export class Training {
     bush.instanceMatrix.needsUpdate = true;
     // as birutas maiores ao longo da pista (EXTREME_SOCKS) são criadas pela partida, com as demais
     // neblina mais distante e plano de corte da câmera estendido
-    this.saved = { fog: g.scene.fog ? [g.scene.fog.near, g.scene.fog.far] : null, far: g.camera.far };
+    this.saved = { fog: g.scene.fog ? [g.scene.fog.near, g.scene.fog.far] : null, far: g.camera.far, near: g.camera.near };
     if (g.scene.fog) { g.scene.fog.near = 900; g.scene.fog.far = 6500; }
     g.camera.far = 4000;
     g.camera.updateProjectionMatrix();
   }
 
-  zeroOf(def) { return this.zeroSel || def.zero || 100; }
+  zeroOf(def) { return this.zeroSel[def.id] || loadOf(def).zero; }
 
   cycleZero() {
     const def = this.game.player.weapon && this.game.player.weapon.def;
-    if (!def || this.zoneOf() !== 'range') return;
-    const cur = this.zeroOf(def);
-    const next = ZEROS.find((z) => z > cur) || ZEROS[0];
-    this.zeroSel = next;
+    if (!def || def.melee || def.beam || def.rocket || this.zoneOf() !== 'range') return;
+    const L = loadOf(def), cur = this.zeroOf(def);
+    // só distâncias que a munição alcança com o ajuste da mira
+    const ok = ZEROS.filter((z) => zeroAngle(L, z) !== null);
+    const next = ok.find((z) => z > cur) || ok[0];
+    this.zeroSel[def.id] = next;
     this.game.audio.beep(1400, 0.04, 0.12);
-    this.pop(`Luneta zerada a ${next.toLocaleString('pt-BR')} m`, '#cfe3ff');
+    this.pop(`Mira regulada para ${next.toLocaleString('pt-BR')} m`, '#cfe3ff');
     this.render();
+  }
+
+  // Tabela de tiro: quanto o projétil chega abaixo (▼) ou acima (▲) do centro, em mil, sem vento.
+  dope(def) {
+    const L = loadOf(def), Z = this.zeroOf(def), key = `${def.id}|${Z}`;
+    if (this.dopeKey !== key) {
+      this.dopeKey = key;
+      this.dopeRow = profile(L, zeroAngle(L, Z) || 0, this.distances).map((q, i) => {
+        const d = this.distances[i].toLocaleString('pt-BR');
+        if (!q || -q.y / q.d > 0.12) return `${d} m: fora de alcance`;
+        const mil = (-q.y / q.d) * 1000;
+        return `${d} m ${Math.abs(mil) < 0.05 ? '●' : `${mil > 0 ? '▼' : '▲'}${br(Math.abs(mil))}`}`;
+      }).join(' · ');
+    }
+    return this.dopeRow;
   }
 
   buildStalks() {
@@ -289,10 +314,13 @@ export class Training {
     this.hidden = [];
     for (const f of this.puffs) f.mesh.removeFromParent();
     this.puffs = [];
+    for (const b of this.bullets) b.mesh.removeFromParent();
+    this.bullets = [];
     if (this.saved) {
       const g = this.game;
       if (g.scene.fog && this.saved.fog) { g.scene.fog.near = this.saved.fog[0]; g.scene.fog.far = this.saved.fog[1]; }
       g.camera.far = this.saved.far;
+      g.camera.near = this.saved.near;
       g.camera.updateProjectionMatrix();
       this.saved = null;
     }
@@ -337,7 +365,7 @@ export class Training {
     this.zone = zone;
     const L = [];
     if (zone === 'range') {
-      this.hud.title.textContent = `Estande de longa distância · ${this.real ? 'balística realista' : 'balística básica'}`;
+      this.hud.title.textContent = 'Estande de longa distância';
       const st = this.stats;
       const acc = st.shots ? Math.round((st.hits / st.shots) * 100) : 0;
       L.push(`Disparos ${st.shots} · acertos ${st.hits} (${acc}%) · pontos ${st.points}`);
@@ -345,7 +373,10 @@ export class Training {
       const sc = WIND_SCENARIOS[this.cfg.wind] || WIND_SCENARIOS.none;
       L.push(`Vento: ${sc.label.toLowerCase()} · leia a biruta`);
       const def = this.game.player && this.game.player.weapon && this.game.player.weapon.def;
-      if (this.real && def) L.push(`Luneta zerada a ${this.zeroOf(def).toLocaleString('pt-BR')} m · <button class="tr-zero" type="button">mudar (Z)</button>`);
+      if (def && !def.melee && !def.beam && !def.rocket) {
+        L.push(`Mira regulada para ${this.zeroOf(def).toLocaleString('pt-BR')} m · <button class="tr-zero" type="button">mudar (Z)</button>`);
+        L.push(`Queda em mil: ${this.dope(def)}`);
+      }
       if (this.spot) L.push(this.spot);
       if (this.queue && !this.ended) {
         const t = this.queue[this.qi];
@@ -361,7 +392,7 @@ export class Training {
         if (this.want) L.push(`Corte pedido: <b>${this.want === 'diag' ? 'DIAGONAL (golpe leve)' : 'HORIZONTAL (golpe pesado)'}</b> no bambu marcado`);
       } else L.push('Golpe leve: diagonal · golpe pesado (botão direito): horizontal · mire na altura do corte');
     }
-    this.hud.lines.innerHTML = L.map((x) => `<div>${x}</div>`).join('');
+    this.hud.lines.innerHTML = L.map((x) => `<div${/^(Livre|Vento|[\d.]+ m: )/.test(x) ? ' class="tr-min"' : ''}>${x}</div>`).join('');
     const zb = this.hud.lines.querySelector('.tr-zero');
     if (zb) zb.onclick = (e) => { e.preventDefault(); this.cycleZero(); };
   }
@@ -386,7 +417,7 @@ export class Training {
     const dir = [];
     if (Math.abs(last.dy) > 0.02) dir.push(`${cm(last.dy)} ${last.dy > 0 ? 'acima' : 'abaixo'}`);
     if (Math.abs(last.dx) > 0.02) dir.push(`${cm(last.dx)} à ${last.dx > 0 ? 'direita' : 'esquerda'}`);
-    this.hud.cap.textContent = `${plate.d} m · ${last.score} pontos${dir.length ? ` · ${dir.join(', ')} do centro` : ' · no centro!'}`;
+    this.hud.cap.textContent = `${plate.d.toLocaleString('pt-BR')} m · ${last.score} pontos${dir.length ? ` · ${dir.join(', ')} do centro` : ' · no centro!'}${last.v ? ` · voo de ${br(last.t, 2)} s, chegou a ${Math.round(last.v)} m/s` : ''}`;
   }
 
   highlight(plate) {
@@ -394,112 +425,198 @@ export class Training {
   }
 
   // ---------- disparos no estande ----------
-  // Chamado pelo jogo para cada projétil do jogador; devolve o ponto de impacto se acertou um alvo.
-  shoot(shooter, o, d, def, wallT) {
-    if (!shooter.isPlayer || this.ended) return null;
-    // balística: o vento desvia conforme o "atraso" do projétil (lag = c·D²/v0, igual à partida)
-    // e, no modo realista, a gravidade o faz cair (arma zerada na distância da arma ou do painel)
-    const bal = ballisticsOf(def);
-    const w = this.game.wind.vector();
-    const hl = Math.hypot(d.x, d.z) || 1;
-    const ux = d.x / hl, uz = d.z / hl;
-    const along = w.x * ux + w.z * uz;
-    const px = w.x - along * ux;
-    // pista extrema: a barreira do fundo está escondida, então só os muros laterais param o tiro
-    if (this.extreme && o.z + d.z * wallT < RANGE.endZ + 3) wallT = Infinity;
-    const Z = this.zeroOf(def);
-    const tz = Z / bal.v + (bal.c * Z * Z) / bal.v;
-    const impactAt = (t) => {
-      const lag = (bal.c * t * t) / bal.v;
-      let ix = o.x + d.x * t + px * lag, iy = o.y + d.y * t;
-      const tof = (t / bal.v + lag) * (1 - along * 0.012); // vento de frente alonga o voo; de cauda encurta
-      if (this.real) iy += -0.5 * G * tof * tof + 0.5 * G * tz * tz * (t / Z);
-      return { ix, iy, tof };
-    };
-    let best = null;
-    for (const p of this.plates) {
-      if (d.z >= -1e-4) continue;
-      const t = (p.z - o.z) / d.z;
-      if (t <= 0 || t > wallT + 0.01) continue;
-      const { ix, iy, tof } = impactAt(t);
-      const dx = ix - p.x, dy = iy - p.cy;
-      const r = Math.hypot(dx, dy);
-      if (r <= p.R && (!best || t < best.t)) best = { p, t, dx, dy, r, ix, iy, tof };
-    }
-    this.stats.shots++;
-    if (!best) {
-      // erro: atribui ao alvo mais próximo da linha de tiro para a estatística por distância
-      let near = null, nd = Infinity;
-      for (const p of this.plates) {
-        const t = (p.z - o.z) / d.z;
-        if (t <= 0 || t > wallT + 0.01) continue;
-        const e = Math.hypot(o.x + d.x * t - p.x, o.y + d.y * t - p.cy) / t;
-        if (e < nd) { nd = e; near = p; }
-      }
-      const counted = near && nd < (this.extreme ? 0.006 : 0.03);
-      if (!this.extreme) {
-        if (counted) this.addDist(near.d, false, 0);
-        if (this.challenge) this.challengeShot(null);
-        this.render();
-        return null;
-      }
-      // pista extrema: a poeira levanta onde o projétil cai, depois do tempo de voo
-      if (!near) { this.render(); return null; }
-      const t = (near.z - o.z) / d.z;
-      const im = impactAt(t);
-      const dx = im.ix - near.x, dy = im.iy - near.cy;
-      const pt = new THREE.Vector3(im.ix, Math.max(0.1, Math.min(im.iy, 0.1)), near.z + 0.5);
-      const over = im.iy > near.cy + near.R + 3; // passou alto: cai bem além, fora de vista
-      this.after(im.tof, () => {
-        if (!over) this.puff(pt, im.iy < 0 ? 1 : 0.6);
-        if (counted) this.addDist(near.d, false, 0);
-        this.spotter(near, dx, dy, null);
-        if (this.challenge) this.challengeShot(null);
-        this.render();
-      });
-      _p.set(im.ix, Math.max(0.1, im.iy), near.z);
-      return { point: _p, t, deferred: true };
-    }
-    const p = best.p;
-    const score = Math.max(1, 10 - Math.floor((best.r / p.R) * 10));
-    const hit = { dx: best.dx, dy: best.dy, score };
+  // Chamado pelo jogo para cada projétil do jogador. A mira aponta pela linha o→d; o cano fica abaixo
+  // dela e inclinado para cima o suficiente para cruzá-la na distância de regulagem.
+  // Devolve o ponto final só para feixes de energia (instantâneos); projéteis seguem em voo.
+  fire(shooter, o, d, def) {
     const g = this.game;
-    const land = () => {
-      p.hits.push(hit);
-      p.vel += 2.5 + score * 0.15;
-      this.stats.hits++;
-      this.stats.points += score;
-      this.addDist(p.d, true, score);
-      this.drawScope(p, hit);
-      // o som do aço chega depois, conforme a distância
-      const ring = () => g.audio.beep(Math.max(900, 2600 - p.d * 4), 0.18, Math.max(0.04, 0.3 - Math.min(p.d, 300) / 900));
-      if (p.d > 40) this.after(p.d / SOUND, ring); else ring();
-      this.pop(`${p.d.toLocaleString('pt-BR')} m · ${score}`, score >= 9 ? '#ffd166' : '#6dff9e');
-      if (this.extreme) this.spotter(p, hit.dx, hit.dy, score);
-      if (this.challenge) this.challengeShot(p, score);
-      this.render();
-    };
-    _p.set(best.ix, best.iy, p.z + 0.02);
-    if (this.extreme) {
-      // o projétil leva segundos para chegar: o acerto aparece com atraso
-      const pt = _p.clone();
-      this.after(best.tof, () => { land(); g.effects.impact(pt, new THREE.Vector3(0, 0, 1), 'metal'); this.flash(pt, p.R); });
-      return { point: _p, t: best.t, deferred: true };
+    // vários chumbos de um mesmo disparo contam como um tiro
+    const first = shooter.shots !== this.lastTrigger;
+    this.lastTrigger = shooter.shots;
+    const trig = first ? (this.trig = { hit: false, counted: false, left: 0 }) : this.trig;
+    trig.left++;
+    if (first && !this.ended && this.zoneOf() === 'range') { this.stats.shots++; this.render(); }
+    const hl = Math.hypot(d.x, d.z) || 1e-6;
+    const ray = { trig, near: null, def, back: d.z > -0.2 };
+    if (def.beam) {
+      _a.copy(o); _b.copy(o).addScaledVector(d, this.extreme ? 2600 : 260);
+      const c = this.collide(ray, _a, _b);
+      const end = new THREE.Vector3().copy(c ? c.p : _b);
+      ray.t = 0; ray.L = null;
+      this.finishShot(ray, c);
+      return end;
     }
-    land();
-    return { point: _p, t: best.t };
+    const L = loadOf(def);
+    const e = zeroAngle(L, this.zeroOf(def)) || 0;
+    const ce = Math.cos(e), se = Math.sin(e);
+    // vetor "para cima" da arma, perpendicular à linha de mira
+    const ux = (-d.x * d.y) / hl, uy = hl, uz = (-d.z * d.y) / hl;
+    const b = Object.assign(ray, {
+      L, x: o.x - ux * L.sh, y: o.y - uy * L.sh, z: o.z - uz * L.sh, t: 0,
+      vx: (d.x * ce + ux * se) * L.v, vy: (d.y * ce + uy * se) * L.v, vz: (d.z * ce + uz * se) * L.v,
+    });
+    b.mesh = new THREE.Mesh(streakGeo, streakMat);
+    b.mesh.visible = false;
+    b.mesh.frustumCulled = false;
+    g.scene.add(b.mesh);
+    this.bullets.push(b);
+    return null;
   }
 
-  // chamada do observador: desvio em metros e em miliradianos (o retículo em árvore é em mrad)
+  // Avança os projéteis em voo; o resultado não depende da taxa de quadros.
+  fly(dt) {
+    const g = this.game, w = g.wind.vector();
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
+      let left = dt, c = null, gone = false;
+      while (left > 1e-7 && !c && !gone) {
+        _a.set(b.x, b.y, b.z);
+        let part = Math.min(CHUNK, left);
+        left -= part;
+        while (part > 1e-7) { const h = Math.min(STEP, part); advance(b, b.L, w, h); part -= h; }
+        _b.set(b.x, b.y, b.z);
+        c = this.collide(b, _a, _b);
+        gone = b.t > 14 || b.z < -2720 || Math.abs(b.x) > 800;
+      }
+      if (c || gone) {
+        this.bullets.splice(i, 1);
+        b.mesh.removeFromParent();
+        this.finishShot(b, c);
+      } else this.drawBullet(b);
+    }
+  }
+
+  // risco luminoso do projétil, com espessura mínima na tela para ser visto pela luneta
+  drawBullet(b) {
+    const cam = this.game.camera, m = b.mesh;
+    m.position.set(b.x, b.y, b.z);
+    const dist = m.position.distanceTo(cam.position);
+    const px = dist * Math.tan((cam.fov * Math.PI) / 360) * 0.0045;
+    const sp = _v.set(b.vx, b.vy, b.vz).length();
+    m.quaternion.setFromUnitVectors(_z, _v.divideScalar(sp));
+    m.scale.set(Math.max(0.006, px), Math.max(0.006, px), Math.min(sp * 0.006, dist * 0.2));
+    m.visible = b.t > 0.012;
+  }
+
+  // Primeiro obstáculo no trecho A→B: placa, poste do alvo, muro ou chão.
+  collide(b, A, B) {
+    const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, len = Math.hypot(dx, dy, dz);
+    if (len < 1e-6) return null;
+    let best = 1.0000001, out = null;
+    const h = this.game.world.raycast(A.x, A.y, A.z, dx / len, dy / len, dz / len, len);
+    // pista extrema: a barreira do fundo não existe; além dela só há terreno aberto
+    if (h && !h.ground && !(this.extreme && h.z < RANGE.endZ + 3)) {
+      best = h.t / len;
+      out = { p: new THREE.Vector3(h.x, h.y, h.z), n: new THREE.Vector3(h.nx, h.ny, h.nz), mat: h.box ? h.box.mat : 'concrete' };
+    }
+    if (B.y <= 0 && A.y > 0) {
+      const k = A.y / (A.y - B.y);
+      if (k < best) { best = k; out = { p: new THREE.Vector3(A.x + dx * k, 0, A.z + dz * k), n: new THREE.Vector3(0, 1, 0), mat: 'concrete', ground: true }; }
+    }
+    if (dz < 0) for (const p of this.plates) {
+      if (A.z < p.z || B.z >= p.z) continue;
+      const k = (p.z - A.z) / dz;
+      if (k >= best) continue;
+      const x = A.x + dx * k, y = A.y + dy * k, ox = x - p.x, oy = y - p.cy, rr = Math.hypot(ox, oy);
+      const m = Math.abs(ox) / p.d;
+      if (!b.near || m < b.near.m) b.near = { p, dx: ox, dy: oy, m };
+      if (rr <= p.R) { best = k; out = { p: new THREE.Vector3(x, y, p.z + 0.02), plate: p, dx: ox, dy: oy, r: rr }; continue; }
+      const leg = 0.04 * (1 + p.R);
+      if ((Math.abs(Math.abs(ox) - p.R - 0.15) < leg && y < p.hingeY + 0.1) || (Math.abs(ox) < p.R + 0.19 && Math.abs(y - p.hingeY - 0.06) < 0.04)) {
+        best = k; out = { p: new THREE.Vector3(x, y, p.z + leg), n: _n, mat: 'wood' };
+      }
+    }
+    return out;
+  }
+
+  // Fim do voo: marca o acerto ou o erro, com efeitos no ponto real do impacto.
+  finishShot(b, c) {
+    const g = this.game, T = b.trig;
+    const v = b.L ? Math.hypot(b.vx, b.vy, b.vz) : 0;
+    T.left--;
+    if (c && !c.plate) {
+      const dist = c.p.distanceTo(g.camera.position);
+      if (b.def.beam) g.effects.energyImpact(c.p, c.n); else g.effects.impact(c.p, c.n, c.mat);
+      if (dist < 40) g.audio.impact(c.p, c.mat);
+      else if (c.ground) this.puff(c.p, Math.min(1, 0.15 + dist / 700)); // poeira visível pela luneta
+    }
+    if (this.ended || this.area !== 'range') { if (c && c.plate) this.strike(b, c, v); return; }
+    if (c && c.plate) {
+      const p = c.plate, score = Math.max(1, 10 - Math.floor((c.r / p.R) * 10));
+      const hit = { dx: c.dx, dy: c.dy, score, t: b.t, v };
+      this.strike(b, c, v);
+      p.hits.push(hit);
+      this.stats.points += score;
+      this.drawScope(p, hit);
+      this.pop(`${p.d.toLocaleString('pt-BR')} m · ${score}`, score >= 9 ? '#ffd166' : '#6dff9e');
+      this.spotter(p, hit.dx, hit.dy, score);
+      if (!T.hit) {
+        T.hit = T.counted = true;
+        this.stats.hits++;
+        g.player.hits++;
+        this.addDist(p.d, true, score);
+        if (this.challenge) this.challengeShot(p, score);
+      }
+      this.render();
+      return;
+    }
+    if (T.hit || T.left > 0 || T.counted) return; // outro chumbo já valeu ou ainda está no ar
+    T.counted = true;
+    this.miss(b, c);
+    if (this.challenge) this.challengeShot(null);
+    this.render();
+  }
+
+  // placa atingida: balança conforme o impulso do projétil e a altura do acerto; o som viaja até o atirador
+  strike(b, c, v) {
+    const g = this.game, p = c.plate;
+    const arm = 0.2 + p.R, M = Math.PI * p.R * p.R * PLATE_KG;
+    const I = M * (arm * arm + (p.R * p.R) / 4);
+    const J = b.L ? (b.L.m / 1000) * v : 2;
+    p.vel += (J * (p.hingeY - c.p.y)) / I;
+    g.effects.impact(c.p, _n, 'metal');
+    if (p.d > 250) this.flash(c.p, p.R);
+    const ring = () => g.audio.beep(Math.max(900, 2600 - p.d * 4), 0.18, Math.max(0.04, 0.3 - Math.min(p.d, 300) / 900));
+    if (p.d > 40) this.after(p.d / SOUND, ring); else ring();
+  }
+
+  // erro: atribuído ao alvo mais próximo na direção do tiro
+  miss(b, c) {
+    const lim = this.extreme ? 0.006 : 0.03;
+    const o = this.game.player.pos;
+    let aim = this.challenge ? this.queue[this.qi] : null;
+    if (!aim && !b.back) {
+      let m = lim;
+      const ex = c ? c.p : _b.set(b.x || o.x, 0, b.z || o.z);
+      const slope = (ex.x - o.x) / Math.max(1, o.z - ex.z);
+      for (const p of this.plates) {
+        const e = b.near && b.near.p === p ? b.near.m : Math.abs(slope - (p.x - o.x) / (o.z - p.z));
+        if (e < m) { m = e; aim = p; }
+      }
+    }
+    if (!aim) { this.spot = ''; return; }
+    this.addDist(aim.d, false, 0);
+    const reach = c ? RANGE.fireZ - c.p.z : Infinity;
+    if (b.near && b.near.p === aim && Math.abs(b.near.dy) > aim.d * 0.06) {
+      this.spot = `Observador: o tiro passou muito ${b.near.dy > 0 ? 'acima' : 'abaixo'} do alvo de ${aim.d.toLocaleString('pt-BR')} m.`;
+      this.pop('ERROU', '#ffb057');
+    } else if (b.near && b.near.p === aim) this.spotter(aim, b.near.dx, b.near.dy, null);
+    else if (reach > 0 && reach < aim.d) {
+      const what = c.ground ? 'tocou o chão' : 'parou num obstáculo';
+      this.spot = `Observador: ${what} a ${Math.round(reach).toLocaleString('pt-BR')} m, antes do alvo de ${aim.d.toLocaleString('pt-BR')} m.`;
+      this.pop(`ERROU · curto, ${what} a ${Math.round(reach).toLocaleString('pt-BR')} m`, '#ffb057');
+    } else this.spot = '';
+  }
+
+  // chamada do observador: desvio em metros e em miliradianos (a unidade dos retículos)
   spotter(p, dx, dy, score) {
-    const m = (v) => `${Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} m`;
-    const mil = (v) => (Math.abs(v) / p.d * 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-    const parts = [];
-    if (Math.abs(dy) > 0.15) parts.push(`${m(dy)} ${dy > 0 ? 'alto' : 'baixo'} (${mil(dy)} mil)`);
-    if (Math.abs(dx) > 0.15) parts.push(`${m(dx)} à ${dx > 0 ? 'direita' : 'esquerda'} (${mil(dx)} mil)`);
+    const mil = (v) => br((Math.abs(v) / p.d) * 1000);
+    const parts = [], min = p.d * 0.00005;
+    if (Math.abs(dy) > min) parts.push(`${meters(dy)} ${dy > 0 ? 'alto' : 'baixo'} (${mil(dy)} mil)`);
+    if (Math.abs(dx) > min) parts.push(`${meters(dx)} à ${dx > 0 ? 'direita' : 'esquerda'} (${mil(dx)} mil)`);
     const where = parts.length ? parts.join(', ') : 'no centro';
     this.spot = score != null ? `Observador: impacto a ${p.d.toLocaleString('pt-BR')} m, ${score} pontos, ${where}.` : `Observador: errou a ${p.d.toLocaleString('pt-BR')} m, ${where}.`;
-    if (score == null) this.pop(`ERROU · ${parts.length ? parts.map((x) => x.split(' (')[0]).join(', ') : ''}`, '#ffb057');
+    if (score == null) this.pop(`ERROU · ${parts.map((x) => x.split(' (')[0]).join(', ')}`, '#ffb057');
   }
 
   // nuvem de poeira grande o bastante para ser vista pela luneta a 2 km
@@ -625,6 +742,12 @@ export class Training {
     const g = this.game;
     if (!g.active || !this.hud) return;
     for (let i = this.timers.length - 1; i >= 0; i--) if (g.time >= this.timers[i].t) { const t = this.timers.splice(i, 1)[0]; t.fn(); }
+    this.fly(dt);
+    // pela luneta a arma some: afastar o plano próximo dá precisão de profundidade aos quilômetros da pista
+    if (this.extreme) {
+      const near = g.scopeT > 0.7 ? 2 : this.saved.near;
+      if (g.camera.near !== near) { g.camera.near = near; g.camera.updateProjectionMatrix(); }
+    }
     // alvos balançam e voltam
     for (const p of this.plates) {
       p.vel += (-p.swing * 30 - p.vel * 3.5) * dt;
@@ -695,7 +818,7 @@ export class Training {
       for (const t of ladder) { const pts = (t.result || 0) * (t.d / this.unit()); lines.push([`Alvo a ${t.d.toLocaleString('pt-BR')} m (${t.x < 0 ? 'esquerda' : 'direita'})`, t.result ? `${t.result} no anel` : 'errou', pts]); score += pts; }
       title = this.extreme ? `Pista extrema · desafio de ${ladder.length} tiros` : 'Estande · desafio de 10 tiros';
       stars = this.extreme ? (score >= 220 ? 3 : score >= 120 ? 2 : score > 0 ? 1 : 0) : (score >= 380 ? 3 : score >= 230 ? 2 : score > 0 ? 1 : 0);
-      key = `range-${this.extreme ? 'extreme-' : ''}${this.real ? 'real' : 'basic'}`;
+      key = `range-${this.extreme ? 'extreme-' : ''}real`;
     } else {
       const k = this.cuts;
       lines.push(['Cortes no bambu marcado, tipo certo', k.good, k.good * 100]);
@@ -718,6 +841,10 @@ export class Training {
     };
   }
 }
+
+// risco do projétil em voo (compartilhado)
+const streakGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5);
+const streakMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
 
 // textura do bambu: verde com nós claros a cada ~35 cm
 let bTex = null;

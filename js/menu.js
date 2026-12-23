@@ -1,6 +1,6 @@
 // Navegação entre telas, opções de partida, seleção de armas e configurações.
 import { settings, saveSettings, resetSettings } from './settings.js';
-import { OPTICS, MUZZLES, SLOTS, cleanFit, fitted } from './acessorios.js';
+import { OPTICS, MUZZLES, SLOTS, cleanFit, fitted, fitOf } from './acessorios.js';
 import { WEAPONS, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS, MODE_INFO, weaponStats, TEAMS, storyKit } from './config.js';
 import { EMBEDDED, BLOCKED_MSG } from './net.js';
 import { MAPS, MAP_IDS } from './map.js';
@@ -738,29 +738,44 @@ export class Menu {
 
   // ---------- centro de treinamento ----------
   openTraining() {
-    if (!this.trainOpt) this.trainOpt = { ballistics: 'basic', rangeVariant: 'free', weapon: 'katana', dojoVariant: 'free', wind: 'none', lane: 'standard', rifle: 'longinus' };
+    if (!this.trainOpt) this.trainOpt = { rangeVariant: 'free', weapon: 'katana', dojoVariant: 'free', wind: 'none', lane: 'standard', rifle: 'longinus' };
     const o = this.trainOpt;
     const best = trainingBest();
-    for (const [id, key] of [['tr-lane', 'lane'], ['tr-rifle', 'rifle'], ['tr-ball', 'ballistics'], ['tr-wind', 'wind'], ['tr-rvar', 'rangeVariant'], ['tr-weapon', 'weapon'], ['tr-dvar', 'dojoVariant']]) {
+    for (const [id, key] of [['tr-lane', 'lane'], ['tr-rifle', 'rifle'], ['tr-wind', 'wind'], ['tr-rvar', 'rangeVariant'], ['tr-weapon', 'weapon'], ['tr-dvar', 'dojoVariant']]) {
       $(id).querySelectorAll('button').forEach((b) => {
         b.classList.toggle('active', b.dataset.v === o[key]);
         b.onclick = () => { o[key] = b.dataset.v; this.openTraining(); };
       });
     }
     $('tr-range-best').textContent = o.lane === 'extreme'
-      ? `Recordes da pista extrema: básica ${best['range-extreme-basic'] || 0} · realista ${best['range-extreme-real'] || 0} pontos`
-      : `Recordes do desafio: básica ${best['range-basic'] || 0} · realista ${best['range-real'] || 0} pontos`;
-    const rd = WEAPONS[o.rifle];
+      ? `Recorde da pista extrema: ${best['range-extreme-real'] || 0} pontos`
+      : `Recorde do desafio: ${best['range-real'] || 0} pontos`;
+    this.trainOptics(o.rifle);
+    const rd = fitOf(o.rifle, settings.loadout.fit);
     $('tr-rifle-info').textContent = rd ? `${rd.caliber} · ${rd.optic} · distância prevista ${rd.rangeText}` : '';
     $('tr-dojo-best').textContent = `Recordes do desafio: katana ${best['dojo-katana'] || 0} · nodachi ${best['dojo-nodachi'] || 0} pontos`;
     if (this.current !== 'screen-training') this.show('screen-training');
+  }
+
+  // luneta do rifle escolhido para o estande: a mesma escolha do arsenal, salva no aparelho
+  trainOptics(id) {
+    const box = $('tr-optic'), fits = settings.loadout.fit || (settings.loadout.fit = {}), cur = cleanFit(id, fits[id]);
+    box.innerHTML = '';
+    for (const x of ['', ...SLOTS[id].o.filter((k) => OPTICS[k].zoom)]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.v = x;
+      b.textContent = x ? OPTICS[x].name : 'Original';
+      b.classList.toggle('active', cur.o === x);
+      b.onclick = () => { fits[id] = { ...cur, o: x }; saveSettings(); this.openTraining(); };
+      box.appendChild(b);
+    }
   }
 
   startTraining(area) {
     const o = this.trainOpt;
     this.app.startMatch({
       mode: 'range', map: 'estande', area, bots: 0, timeLimit: 0, scoreLimit: 0, rounds: 0, botsShoot: false, difficulty: 'soldado',
-      variant: area === 'range' ? o.rangeVariant : o.dojoVariant, ballistics: o.ballistics, weapon: o.weapon, wind: area === 'range' ? o.wind : 'weak',
+      variant: area === 'range' ? o.rangeVariant : o.dojoVariant, weapon: o.weapon, wind: area === 'range' ? o.wind : 'weak',
       lane: o.lane, rifle: o.rifle,
     });
   }

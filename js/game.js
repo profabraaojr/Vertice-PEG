@@ -465,9 +465,10 @@ export class Game {
 
   // Resolve um projétil (hitscan). Retorna o ponto final em _end.
   resolveShot(shooter, o, d, def) {
+    if (this.training) return this.training.fire(shooter, o, d, def); // estande: projétil simulado em voo
     const maxD = 250;
     // vento e queda: desviam a trajetória conforme a distância até o alvo provável (parede ou corpo)
-    if (!this.training) {
+    {
       const pre = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxD);
       let D = pre ? pre.t : maxD;
       for (const c of this.combatants) {
@@ -484,15 +485,6 @@ export class Game {
     const wallBox = hit ? hit.box : null;
     const wallGround = hit ? hit.ground : false;
     if (hit) _n.set(hit.nx, hit.ny, hit.nz);
-    if (this.training) {
-      // estande: acerto num alvo de aço (com queda e vento no modo realista)
-      const th = this.training.shoot(shooter, o, d, def, best);
-      if (th) {
-        _end.copy(th.point);
-        if (!th.deferred) this.effects.impact(_end, _n.set(0, 0, 1), 'metal'); // pista extrema: o impacto chega depois
-        return _end;
-      }
-    }
     let victim = null, part = null;
     oArr[0] = o.x; oArr[1] = o.y; oArr[2] = o.z;
     dArr[0] = d.x; dArr[1] = d.y; dArr[2] = d.z;
@@ -604,7 +596,7 @@ export class Game {
       if (client) sentDirs.push([Math.round(_d.x * 1e4) / 1e4, Math.round(_d.y * 1e4) / 1e4, Math.round(_d.z * 1e4) / 1e4]);
       const end = client ? this.visualShot(p, _o, _d, def) : this.resolveShot(p, _o, _d, def);
       if (def.beam) this.effects.beam(muzzleCopy, end);
-      else if (!this.bulletCam.pending && i < 3 && (def.auto ? w.shotsFired % 2 === 1 : true)) this.effects.tracer(muzzleCopy, end, 300);
+      else if (end && !this.bulletCam.pending && i < 3 && (def.auto ? w.shotsFired % 2 === 1 : true)) this.effects.tracer(muzzleCopy, end, 300);
     }
     this.fxEndShot(p, def, muzzleCopy);
     if (client) this.net.toHost({ t: 'fire', o: [_o.x, _o.y, _o.z], d: sentDirs, w: def.id });

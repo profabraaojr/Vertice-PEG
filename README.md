@@ -145,6 +145,13 @@ Todos os rifles têm nomes e desenhos fictícios, sem vínculo com fabricantes: 
 
 No retículo de primeiro plano focal (Horizonte), o desenho cresce com a ampliação e cada marca vale sempre 1 mil. Nos de segundo plano focal (os demais), o retículo tem tamanho fixo e está calibrado na ampliação máxima.
 
+**Lunetas de longo alcance** (fuzis e rifles de precisão, no arsenal ou na tela do estande), com nomes e desenhos fictícios:
+- **Águia 4,5–27×50 FFP:** retículo em árvore iluminado em vermelho: régua horizontal de ±10,5 mil, haste até 34 mil, réguas de deriva nas linhas pares e pontos nas ímpares.
+- **Boreal 5–25×56 FFP:** marcas de 0,2 mil, centro aberto com ponto e grade de pontos para vento.
+- **Cume 3–12×50:** três postes grossos e ponto central aceso (segundo plano focal, calibrada em 12×).
+
+A ampliação mostrada na ocular é a real em relação à visão normal do jogo.
+
 ## Armas pesadas: Ciclone R6 e bazuca
 
 Duas armas restritas, com modelo, sons, recuo e animações próprios:
@@ -168,11 +175,11 @@ No menu principal, **Centro de treinamento** leva a um complexo com duas áreas 
 - Raia de 24 m de largura que sai do galpão de tiro e vai até uma barreira de terra a 230 m, com placas de distância e birutas.
 - **Pista padrão:** alvos de aço com anéis de 1 a 10 pontos a 25, 50, 100, 150 e 200 m. Ao serem atingidos, balançam, e o "tim" do aço chega com atraso nas distâncias longas (velocidade do som).
 - Painel de observação: mostra a face do alvo com os últimos impactos e diz a distância do centro (por exemplo, "6 cm abaixo, 4 cm à direita").
-- **Balística básica:** o tiro segue reto até o alvo.
-- **Pista extrema:** a barreira do fundo some e o terreno se abre até o horizonte; os alvos ficam a 500, 1.000, 1.500 e 2.000 m (diâmetros de 2 a 5,2 m), em ângulos diferentes para que nenhum encubra outro. O projétil leva segundos para chegar (cerca de 1,5 s a 1.000 m e 3,7 s a 2.000 m com o Horizonte .50): o acerto, ou a nuvem de poeira do erro, aparece depois do tempo de voo. Um observador informa o desvio em metros e em miliradianos, a unidade do retículo em árvore, para o ajuste do disparo seguinte. Birutas maiores ao longo da pista continuam legíveis pela luneta.
+- **Pista extrema:** a barreira do fundo some e o terreno se abre até o horizonte; os alvos ficam a 500, 1.000, 1.500 e 2.000 m (diâmetros de 2 a 5,2 m), em ângulos diferentes para que nenhum encubra outro. O projétil leva segundos para chegar (cerca de 1,4 s a 1.000 m e 3,5 s a 2.000 m com o Horizonte .50): o acerto, ou a nuvem de poeira do erro, aparece depois do tempo de voo. Um observador informa o desvio em metros e em miliradianos, a unidade do retículo em árvore, para o ajuste do disparo seguinte. Birutas maiores ao longo da pista continuam legíveis pela luneta.
 - **Rifle:** Longinus, Ferrão .50, Estepe-63, Espectro .338 ou Horizonte .50; o menu mostra calibre, luneta e distância prevista de cada um.
-- **Balística realista:** o projétil cai com a gravidade e é desviado pelo vento. A luneta vem zerada na distância padrão de cada rifle (Longinus 100 m, Espectro 200 m, Ferrão e Estepe 300 m, Horizonte 1.000 m); a tecla Z ou o botão no painel muda a zeragem (100 a 2.000 m), como girar a torre de elevação. Com o Horizonte zerado a 1.000 m, o tiro a 2.000 m cai cerca de 44 m (22 mil), além do retículo: é preciso rezerar.
-- **Vento** (cenários de treino): sem vento, fraco, moderado ou forte lateral, frontal, traseiro ou variável. A 200 m, o vento forte lateral desloca o impacto cerca de 36 cm (≈1,8 mil); a 25 m, menos de 1 cm.
+- **Física em todo disparo** (js/balistica.js): cada tiro é um projétil em voo, calculado em passos de 2 ms com gravidade, arrasto do ar (tabelas padrão G1 e G7, coeficiente balístico, velocidade e massa típicos de cada calibre), vento e altura da mira sobre o cano. O acerto acontece onde e quando a trajetória encontra a placa, o poste, o muro ou o chão. Não entram na conta a rotação do projétil nem a da Terra. A mira vem regulada na distância padrão de cada arma (Longinus 100 m, Espectro 200 m, Ferrão e Estepe 300 m, Horizonte 1.000 m, pistolas 25 m); a tecla Z ou o botão no painel muda a regulagem. O painel traz a **tabela de tiro**: quantos mil o projétil chega abaixo (▼) ou acima (▲) do centro em cada distância, sem vento.
+- **Luneta:** escolha ali mesmo a do rifle, a mesma do arsenal.
+- **Vento** (cenários de treino): sem vento, fraco, moderado ou forte lateral, frontal, traseiro ou variável. Com o Longinus, 5 m/s de vento lateral deslocam o impacto cerca de 7 cm a 200 m e 2,2 m a 1.000 m.
 - **Livre** ou **Desafio**: dois alvos por distância, da mais curta à mais longa, um disparo cada; os pontos do anel valem mais quanto maior a distância (na pista padrão, 25 m vale 1× e 200 m vale 8×; na extrema, 500 m vale 2× e 2.000 m vale 8×).
 
 **Dojô · cortes em bambu**
@@ -370,6 +377,7 @@ js/story.js         modo história: campanha, motor de missões, rendição, pri
 js/hands.js         mãos enluvadas articuladas da visão em primeira pessoa (falanges, articulações, tecido)
 js/training.js      centro de treinamento: estande de longa distância e dojô de bambus
 js/scope.js         luneta: ocular, retículos (mil-dot, chevrons, árvore; segundo ou primeiro plano focal) e transição
+js/balistica.js     física do projétil no estande: gravidade, arrasto (G1/G7), vento, regulagem e tabela de tiro
 js/wind.js          vento dinâmico, desvio balístico, birutas e indicador
 js/pwa.js           instalação como aplicativo e registro do service worker
 js/lobby.js         sala de espera: times, pronto, configurações do anfitrião e chat

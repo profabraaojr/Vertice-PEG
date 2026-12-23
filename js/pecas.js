@@ -110,6 +110,62 @@ export function buildOptic(k, kind, m) {
       bigScope(k, { u0: u - 0.12, u1: u + 0.23, y: Y, obj: 0.028, objLen: 0.07, parallax: true });
       return Y;
     }
+    // Águia: objetiva longa em cone, tubo grosso, torre de elevação alta com escala, dois botões
+    // laterais, anel de ampliação com alavanca e ocular larga
+    case 'aguia': {
+      const Y = y + 0.047, body = mat('gunmetal', 0x222327), white = mat('polymer', 0xd9d9d4), gold = mat('brass', 0xc09a55);
+      const uT = u + 0.02, T = 0.0172;
+      rings(k, [u - 0.03, u + 0.075], Y, y + 0.002, 0.032);
+      k.tube(T, u - 0.07, u + 0.115, Y, body, { seg: 32 });
+      k.tube(T, u + 0.115, u + 0.19, Y, body, { r2: 0.0285, seg: 36 });
+      k.tube(0.0285, u + 0.19, u + 0.262, Y, body, { seg: 36 });
+      k.tube(0.0289, u + 0.249, u + 0.2505, Y, dark, { seg: 36 }); // emenda do anel frontal
+      k.tube(0.0285, u + 0.262, u + 0.268, Y, body, { seg: 36, open: true });
+      k.disc(0.0255, u + 0.2625, Y, mat('glass', 0x24443a), { seg: 32 });
+      // cubo das torres
+      k.tube(T, uT - 0.03, uT - 0.014, Y, body, { r2: 0.0212, seg: 32 });
+      k.tube(0.0212, uT - 0.014, uT + 0.014, Y, body, { seg: 32 });
+      k.tube(0.0212, uT + 0.014, uT + 0.03, Y, body, { r2: T, seg: 32 });
+      // torre serrilhada: base lisa, escala branca e dois anéis de pega. ax: 'y' para cima, ±1 para os lados
+      const turret = (ax, r, h) => {
+        const cyl = (q, a, b, m2, seg) => { const c = 0.018 + (a + b) / 2; if (ax === 'y') k.cylY(q, b - a, 0, Y + c, uT, m2, { seg }); else k.cylX(q, b - a, ax * c, Y, uT, m2, { seg }); };
+        cyl(r * 0.9, 0, h * 0.3, body, 28);
+        cyl(r, h * 0.3, h * 0.62, body, 32);
+        cyl(r * 1.02, h * 0.62, h * 0.79, dark, 18); cyl(r * 1.02, h * 0.81, h * 0.97, dark, 18);
+        cyl(r * 0.94, h * 0.97, h, body, 28);
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2, L = i % 5 ? 0.0022 : 0.0042, q = 0.018 + h * 0.32 + L / 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
+          if (ax === 'y') k.box(0.0009, L, 0.0009, x, Y + q, uT + z, white, { b: 0 }); else k.box(L, 0.0009, 0.0009, ax * q, Y + x, uT + z, white, { b: 0 });
+        }
+      };
+      turret('y', 0.0165, 0.044); turret(1, 0.0145, 0.034); turret(-1, 0.0152, 0.036);
+      k.cylX(0.0062, 0.0012, -0.0545, Y, uT, gold, { seg: 20 });
+      // anel de ampliação, alavanca e ocular
+      k.tube(T, u - 0.085, u - 0.07, Y, body, { r2: 0.0215, seg: 32 });
+      for (let i = 0; i < 4; i++) k.tube(0.0222, u - 0.0885 - i * 0.0055, u - 0.085 - i * 0.0055, Y, dark, { seg: 20 });
+      k.tube(0.0214, u - 0.112, u - 0.085, Y, body, { seg: 32 });
+      k.box(0.009, 0.01, 0.012, 0, Y + 0.025, u - 0.095, dark, { b: 0.0015 });
+      k.cylX(0.0062, 0.0075, 0, Y + 0.036, u - 0.095, dark, { seg: 18 });
+      k.tube(0.0212, u - 0.152, u - 0.112, Y, body, { seg: 32 });
+      for (let i = 0; i < 6; i++) k.box(0.0009, 0.0009, 0.003, Math.cos(1.1 + i * 0.28) * 0.0214, Y + Math.sin(1.1 + i * 0.28) * 0.0214, u - 0.116, white, { b: 0 });
+      k.tube(0.0221, u - 0.163, u - 0.152, Y, rubber, { seg: 32 });
+      k.disc(0.0178, u - 0.1632, Y, mat('glass', 0x16324a), { back: true, seg: 28 });
+      return Y;
+    }
+    // Boreal: corpo cor de areia, objetiva de 56 mm com parasol
+    case 'boreal': {
+      const Y = y + 0.049;
+      rings(k, [u - 0.045, u + 0.075], Y, y + 0.002, 0.032);
+      bigScope(k, { u0: u - 0.13, u1: u + 0.225, y: Y, tube: 0.017, obj: 0.031, objLen: 0.08, eye: 0.0215, turret: u + 0.015, turretR: 0.0165, parallax: true, shade: 0.055, color: 0x8b7a5c });
+      return Y;
+    }
+    // Cume: luneta de caça esguia, torres baixas
+    case 'cume': {
+      const Y = y + 0.043;
+      rings(k, [u - 0.045, u + 0.065], Y, y + 0.002, 0.026);
+      bigScope(k, { u0: u - 0.115, u1: u + 0.2, y: Y, tube: 0.0145, obj: 0.0275, objLen: 0.055, eye: 0.0195, turret: u + 0.01, turretR: 0.0105, color: 0x15161a });
+      return Y;
+    }
     case 'lpvo': {
       const Y = y + 0.04, tan = mat('gunmetal', 0x8d7350);
       base(k, y, u + 0.01, 0.12);

@@ -3,8 +3,11 @@
 // Como nas lunetas táticas de segundo plano focal (por exemplo, a do Ferrão .50), o retículo é
 // calibrado na ampliação máxima: nela, 1 mil (milirradiano) na tela corresponde exatamente a
 // 1 mil no mundo, e os pontos servem para compensar a queda do projétil e o desvio do vento.
-// O retículo mantém o mesmo tamanho em qualquer ampliação e fica sempre no centro da tela;
+// O retículo mantém o mesmo tamanho em qualquer ampliação e fica sempre no centro da tela. Nas
+// lunetas de primeiro plano focal (reticleFFP) ele cresce junto com a imagem e vale em todas.
 // só a sombra da ocular acompanha levemente o movimento.
+
+import { magOf } from './config.js';
 
 const RETICLES = {
   // mil-dot: padrão das lunetas táticas de rifles de longo alcance (Longinus e Ferrão .50)
@@ -113,6 +116,104 @@ const RETICLES = {
     }
     ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, mil * 0.06), 0, Math.PI * 2); ctx.fill();
   },
+  // árvore iluminada (Águia, FFP): régua horizontal de ±10,5 mil, haste de 2 mil acima a 34 mil abaixo
+  // do centro, réguas de deriva nas linhas pares e fileiras de pontos nas ímpares até 10 mil.
+  arvore(ctx, cx, cy, mil, R, ink) {
+    const main = ink === '#0b0c0d', red = main ? '#ff3326' : ink;
+    const lw = Math.max(1.15, mil * 0.06), px = (v) => cx + v * mil, py = (v) => cy + v * mil;
+    const H = (x0, x1, y) => ctx.fillRect(px(x0), py(y) - lw / 2, (x1 - x0) * mil, lw);
+    const V = (x, y0, y1) => ctx.fillRect(px(x) - lw / 2, py(y0), lw, (y1 - y0) * mil);
+    const fine = mil >= 6; // com pouca ampliação as subdivisões virariam um borrão
+    ctx.fillStyle = red;
+    for (const s of [-1, 1]) {
+      H(s < 0 ? -10.5 : 0.27, s < 0 ? -0.27 : 10.5, 0);
+      for (let i = 1; i <= 10; i++) V(s * i, -0.25, 0.25);
+      if (fine) for (let i = 0; i <= 10; i++) V(s * (i + 0.5), -0.12, 0); // meias marcas só para cima
+    }
+    V(0, -2, -0.27); V(0, 0.27, 34);
+    for (let k = -4; k <= 68; k++) {
+      if (!k) continue;
+      const y = k / 2;
+      if (k % 2 === 0) H(-0.25, 0.25, y); else if (fine) H(-0.12, 0.12, y);
+    }
+    const c = Math.max(1.1, mil * 0.07); // ponto central, isolado pela abertura da cruz
+    ctx.fillRect(cx - c / 2, cy - c / 2, c, c);
+    for (let y = 1; y <= 10; y++) {
+      const w = Math.ceil(y / 2);
+      if (y % 2) { // fileira de pontos a cada 0,5 mil, os inteiros mais fortes
+        for (let i = 1; i <= w * 2; i++) for (const s of [-1, 1]) {
+          if (i % 2 && !fine) continue;
+          const q = i % 2 ? Math.max(0.8, mil * 0.055) : Math.max(1.1, mil * 0.09);
+          ctx.fillRect(px((s * i) / 2) - q / 2, py(y) - q / 2, q, q);
+        }
+      } else { // régua: inteiros cruzam a linha, meios para cima, quartos para baixo
+        H(-w, w, y);
+        for (let i = 1; i <= w * 4; i++) for (const s of [-1, 1]) {
+          const x = (s * i) / 4;
+          if (i % 4 === 0) V(x, y - 0.25, y + 0.25);
+          else if (fine) { if (i % 2 === 0) V(x, y - 0.12, y); else V(x, y, y + 0.1); }
+        }
+      }
+    }
+    const fs = Math.max(6.5, mil * 0.62); // no celular a fonte não passa do limite de leitura
+    if (mil >= 5.5) {
+      ctx.font = `${fs}px Arial, Helvetica, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let i = 2; i <= 10; i += 2) {
+        for (const s of [-1, 1]) { ctx.fillText(String(i), px(s * i), py(0.57)); ctx.fillText(String(i), px(s * (i / 2 + 0.65)), py(i + 0.03)); }
+      }
+      for (let i = 12; i <= 34; i += 2) ctx.fillText(String(i), px(1.55), py(i + 0.03));
+      ctx.textBaseline = 'alphabetic';
+    }
+    // postes laterais vazados, com a ponta voltada para o centro
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.1, mil * 0.11); ctx.lineJoin = 'miter';
+    const far = R / mil + 1;
+    if (far > 11.1) for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(px(s * far), py(-0.37)); ctx.lineTo(px(s * 11.45), py(-0.37)); ctx.lineTo(px(s * 11.07), cy);
+      ctx.lineTo(px(s * 11.45), py(0.37)); ctx.lineTo(px(s * far), py(0.37)); ctx.stroke();
+    }
+  },
+  // grade (Boreal, FFP): centro aberto com ponto, marcas de 0,2 mil e pontos de vento de 0,5 em 0,5 mil
+  grade(ctx, cx, cy, mil, R, ink) {
+    const lw = Math.max(0.9, mil * 0.035), px = (v) => cx + v * mil, py = (v) => cy + v * mil;
+    const fine = mil >= 14, half = mil >= 6;
+    ctx.fillStyle = ink;
+    const H = (x0, x1, y, t = lw) => ctx.fillRect(px(x0), py(y) - t / 2, (x1 - x0) * mil, t);
+    const V = (x, y0, y1, t = lw) => ctx.fillRect(px(x) - t / 2, py(y0), t, (y1 - y0) * mil);
+    H(-10, -0.2, 0); H(0.2, 10, 0); V(0, -5, -0.2); V(0, 0.2, 12);
+    for (let k = 1; k <= 60; k++) {
+      const m = k / 5, one = k % 5 === 0;
+      if (!one && !fine) continue;
+      const h = one ? 0.28 : 0.11;
+      if (m <= 10) for (const s of [-1, 1]) V(s * m, -h, h);
+      if (m <= 5) H(-h, h, -m);
+      H(-h, h, m);
+    }
+    for (let y = 1; y <= 12; y++) {
+      const w = Math.min(6, 1 + Math.floor(y / 2));
+      for (let i = 1; i <= w * 2; i++) {
+        if (i % 2 && !half) continue;
+        const q = i % 2 ? Math.max(0.6, mil * 0.03) : Math.max(0.9, mil * 0.055);
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(px((s * i) / 2), py(y), q, 0, Math.PI * 2); ctx.fill(); }
+      }
+      if (mil * 0.5 >= 5 && y % 2 === 0) { ctx.font = `${mil * 0.5}px Arial, Helvetica, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(String(y), px(w + 0.35), py(y + 0.03)); }
+    }
+    if (mil * 0.5 >= 5) { ctx.textAlign = 'center'; for (let i = 2; i <= 8; i += 2) for (const s of [-1, 1]) ctx.fillText(String(i), px(s * i), py(-0.62)); }
+    ctx.textBaseline = 'alphabetic';
+    const t = Math.max(3, mil * 0.3), far = R / mil + 1;
+    if (far > 10) { H(-far, -10, 0, t); H(10, far, 0, t); }
+    if (far > 12) V(0, 12, far, t);
+    ctx.fillStyle = ink === '#0b0c0d' ? '#e5261c' : ink;
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(0.9, mil * 0.04), 0, Math.PI * 2); ctx.fill();
+  },
+  // postes (Cume): três postes grossos, cruz fina e ponto central aceso
+  postes(ctx, cx, cy, mil, R, ink) {
+    const t = Math.max(3.5, mil * 0.5), lw = Math.max(1.1, mil * 0.06), g = 4 * mil;
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - R, cy - t / 2, R - g, t); ctx.fillRect(cx + g, cy - t / 2, R - g, t); ctx.fillRect(cx - t / 2, cy + g, t, R - g);
+    ctx.fillRect(cx - g, cy - lw / 2, 2 * g, lw); ctx.fillRect(cx - lw / 2, cy - R, lw, R + g);
+    ctx.fillStyle = ink === '#0b0c0d' ? '#ff2a1a' : ink;
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, mil * 0.13), 0, Math.PI * 2); ctx.fill();
+  },
 };
 
 export class ScopeView {
@@ -137,7 +238,7 @@ export class ScopeView {
     document.body.classList.toggle('scoped', t > 0.6);
     if (!on) return;
     const W = window.innerWidth, H = window.innerHeight;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     // fechamento do túnel (aproximação do olho) e revelação da imagem ampliada
     const reveal = Math.min(1, Math.max(0, (t - 0.45) / 0.45));
     this.root.style.setProperty('--tunnel', String(Math.min(1, t / 0.5)));
@@ -150,10 +251,10 @@ export class ScopeView {
     this.root.style.setProperty('--r', `${R}px`);
     this.root.style.setProperty('--sx', `${this.shift.x * R * 0.06}px`);
     this.root.style.setProperty('--sy', `${this.shift.y * R * 0.06}px`);
-    this.mag.textContent = `${(baseFov / fov).toFixed(1).replace('.0', '')}×${def.zoomModes ? (this.mode === 'noturna' ? ' · NOTURNA' : ' · TÉRMICA') : ''}`;
+    this.mag.textContent = `${magOf(fov).toFixed(1).replace('.0', '').replace('.', ',')}×${def.zoomModes ? (this.mode === 'noturna' ? ' · NOTURNA' : ' · TÉRMICA') : ''}`;
     // retículo redesenhado só quando muda a ampliação ou o tamanho da tela
     // segundo plano focal: calibrado na ampliação máxima; primeiro plano (FFP): acompanha a ampliação
-    const calib = def.reticleFFP ? Math.round(fov * 20) / 20 : Math.min(...(def.zoom || [fov]));
+    const calib = def.reticleFFP ? Math.round(fov * 100) / 100 : Math.min(...(def.zoom || [fov]));
     const key = `${W}x${H}@${calib}:${def.key || def.id}`;
     if (key === this.key) return;
     this.key = key;

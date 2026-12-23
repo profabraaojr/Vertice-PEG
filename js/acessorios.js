@@ -1,15 +1,18 @@
 // Acessórios das armas: miras e dispositivos de boca do cano. Cada combinação gera uma cópia da
 // ficha da arma (fitted) com os atributos ajustados; o `id` não muda e `key` identifica a combinação.
-import { WEAPONS } from './config.js';
+import { WEAPONS, fovOf } from './config.js';
 
 // zoom: campo de visão vertical (graus) de cada ampliação; com zoom, a mira abre em tela cheia
 export const OPTICS = {
   ferro: { name: 'Miras de ferro', info: 'Leve e sem lente. Mira aberta, sem ampliação.', adsZoom: 1.2, speed: 1.01 },
   ponto: { name: 'Ponto vermelho', info: 'Janela aberta com ponto luminoso: aquisição rápida de alvo.', adsZoom: 1.3, moveSpread: 0.94 },
   holo: { name: 'Holográfica', info: 'Janela larga com círculo e ponto. Boa a curta e média distância.', adsZoom: 1.4, adsMult: 0.94 },
-  acog: { name: 'Prisma 4×', info: 'Ampliação fixa de 4× com chevron vermelho e marcas de queda.', zoom: [20], reticle: 'prisma', speed: 0.99 },
-  telescopica: { name: 'Telescópica 4–9×', info: 'Luneta clássica com duas ampliações e retículo mil-dot.', zoom: [20, 8.9], reticle: 'mildot', speed: 0.97 },
-  lpvo: { name: 'LPVO 1–6×', info: 'Ampliação variável: 1,5× para perto, 3× e 6× para longe.', zoom: [54, 26.7, 13.4], reticle: 'lpvo', speed: 0.98 },
+  acog: { name: 'Prisma 4×', info: 'Ampliação fixa de 4× com chevron vermelho e marcas de referência.', zoom: [fovOf(4)], reticle: 'prisma', speed: 0.99 },
+  telescopica: { name: 'Telescópica 4–9×', info: 'Luneta clássica com duas ampliações e retículo mil-dot.', zoom: [fovOf(4), fovOf(9)], reticle: 'mildot', speed: 0.97 },
+  lpvo: { name: 'LPVO 1–6×', info: 'Ampliação variável: 1,5× para perto, 3× e 6× para longe.', zoom: [fovOf(1.5), fovOf(3), fovOf(6)], reticle: 'lpvo', speed: 0.98 },
+  aguia: { name: 'Águia 4,5–27×50 FFP', info: 'Luneta de longo alcance no primeiro plano focal: a régua em árvore, iluminada em vermelho, vale 1 mil por marca em qualquer ampliação (4,5×, 12× e 27×).', zoom: [fovOf(4.5), fovOf(12), fovOf(27)], reticle: 'arvore', reticleFFP: true, speed: 0.95 },
+  boreal: { name: 'Boreal 5–25×56 FFP', info: 'Luneta de competição no primeiro plano focal: marcas finas de 0,2 mil, centro aberto com ponto e grade de pontos para vento (5×, 12× e 25×).', zoom: [fovOf(5), fovOf(12), fovOf(25)], reticle: 'grade', reticleFFP: true, speed: 0.95 },
+  cume: { name: 'Cume 3–12×50', info: 'Luneta de caça leve: três postes grossos e ponto central aceso, rápida de enquadrar. Em 12×, as pontas dos postes ficam a 4 mil do centro.', zoom: [fovOf(3), fovOf(12)], reticle: 'postes', speed: 0.98 },
   laser: { name: 'Mira laser', info: 'Mantém a mira original e projeta um ponto verde: tiro mais fechado sem mirar.', laser: true, spread: 0.7, moveSpread: 0.72 },
   termica: { name: 'Noturna e térmica', info: '1º toque: térmica, corpos em branco. 2º toque: visão noturna.', zoom: [32, 32], modes: ['termica', 'noturna'], reticle: 'digital', speed: 0.96 },
 };
@@ -25,7 +28,8 @@ export const MUZZLES = {
   granada: { name: 'Lança-granadas', info: 'Duas granadas por vida. Dispare com G (ou o botão GRANADA no toque).', gl: 2, speed: 0.95, moveSpread: 1.08 },
 };
 
-const TODAS = ['ferro', 'ponto', 'holo', 'acog', 'telescopica', 'lpvo', 'laser', 'termica'];
+const LONGAS = ['aguia', 'boreal', 'cume']; // só nos fuzis e rifles de precisão
+const TODAS = ['ferro', 'ponto', 'holo', 'acog', 'telescopica', 'lpvo', ...LONGAS, 'laser', 'termica'];
 const sem = (...x) => TODAS.filter((o) => !x.includes(o));
 const AUTO = ['silenciador', 'freio', 'compensador', 'quebra', 'linear', 'mfmd', 'reforcador'];
 const PRECISAO = ['silenciador', 'freio', 'compensador', 'quebra', 'linear', 'mfmd'];
@@ -38,7 +42,7 @@ export const SLOTS = {
   kestrel: { o: TODAS, m: [...AUTO, 'granada'] },
   albatroz: { o: TODAS, m: [...AUTO, 'granada'] },
   arraia: { o: ['laser'], m: [...AUTO, 'granada'] },
-  ratel: { o: TODAS, m: AUTO },
+  ratel: { o: sem(...LONGAS), m: AUTO },
   bulldog: { o: ['ponto', 'holo', 'laser', 'termica'], m: ['choque', 'silenciador', 'freio', 'quebra'] },
   longinus: { o: sem('telescopica'), m: PRECISAO },
   m82: { o: sem('telescopica'), m: PRECISAO },
@@ -78,7 +82,7 @@ export function fitted(def, fit) {
       d.optic = O.name;
       delete d.zoom; delete d.reticle; delete d.reticleFFP; delete d.zoomModes;
       if (O.zoom) {
-        d.zoom = O.zoom; d.reticle = O.reticle; d.zoomModes = O.modes;
+        d.zoom = O.zoom; d.reticle = O.reticle; d.reticleFFP = !!O.reticleFFP; d.zoomModes = O.modes;
         d.scopedSpread = def.scopedSpread ?? def.spread * def.adsMult * 0.75;
         if (!def.zoom) d.hipCross = true; // armas de assalto continuam com a cruz ao atirar sem mirar
       } else {

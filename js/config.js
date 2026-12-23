@@ -2,6 +2,12 @@
 
 export const GAME_TITLE = 'VÉRTICE';
 
+// Ampliação das lunetas em relação à visão normal (80° na vertical): a imagem cresce com a tangente
+// do ângulo, não com o ângulo. fovOf dá o campo de visão de uma ampliação; magOf faz o caminho inverso.
+const EYE = Math.tan((40 * Math.PI) / 180);
+export const fovOf = (mag) => (Math.atan(EYE / mag) * 360) / Math.PI;
+export const magOf = (fov) => EYE / Math.tan((fov * Math.PI) / 360);
+
 export const TEAMS = {
   A: { id: 'A', name: 'Vanguarda', color: 0xff7a2f, css: '#ff8a3d' },
   B: { id: 'B', name: 'Sentinela', color: 0x2fa8ff, css: '#3db8ff' },
@@ -194,7 +200,7 @@ export const WEAPONS = {
     spread: 0.085, scopedSpread: 0.0004, moveSpread: 0.12, airSpread: 0.25, crouchMult: 0.8, adsMult: 1,
     perShot: 0, maxSpread: 0, spreadRecover: 1,
     recoil: 5.0, recoilH: 0.6, recoilRecover: 7,
-    range: 200, minFalloff: 1, speed: 0.82, zoom: [20, 5], reticle: 'mildot', action: 'bolt', zero: 100,
+    range: 200, minFalloff: 1, speed: 0.82, zoom: [fovOf(4), fovOf(16)], reticle: 'mildot', action: 'bolt', zero: 100,
     sound: { freq: 520, low: 70, decay: 0.32, gain: 1.15, tail: 0.9 },
     model: { type: 'sniper', body: 0x3b4234, accent: 0x1d1f22 },
     bot: { pref: 35 },
@@ -207,7 +213,7 @@ export const WEAPONS = {
     spread: 0.11, scopedSpread: 0.0005, moveSpread: 0.16, airSpread: 0.3, crouchMult: 0.75, adsMult: 1,
     perShot: 0, maxSpread: 0, spreadRecover: 1,
     recoil: 8.5, recoilH: 1.1, recoilRecover: 5.5,
-    range: 400, minFalloff: 1, speed: 0.7, zoom: [18, 4.5], reticle: 'mildot', action: 'semi',
+    range: 400, minFalloff: 1, speed: 0.7, zoom: [fovOf(4), fovOf(18)], reticle: 'mildot', action: 'semi',
     ballistic: { v: 853, c: 0.0004 }, zero: 300,
     caliber: '.50 BMG (12,7 × 99 mm)', optic: 'Luneta 4–18× · retículo mil-dot', rangeText: '100 a 1.000 m',
     sound: { freq: 360, low: 42, decay: 0.55, gain: 1.45, tail: 1.6 },
@@ -222,7 +228,7 @@ export const WEAPONS = {
     spread: 0.06, scopedSpread: 0.0012, moveSpread: 0.09, airSpread: 0.2, crouchMult: 0.8, adsMult: 1,
     perShot: 0.004, maxSpread: 0.02, spreadRecover: 1.5,
     recoil: 3.4, recoilH: 0.7, recoilRecover: 9,
-    range: 160, minFalloff: 0.9, speed: 0.86, zoom: [22, 5.5], reticle: 'pso', action: 'semi',
+    range: 160, minFalloff: 0.9, speed: 0.86, zoom: [fovOf(4), fovOf(15)], reticle: 'pso', action: 'semi',
     ballistic: { v: 830, c: 0.0013 }, zero: 300,
     caliber: '7,62 × 54 mm R', optic: 'Luneta de chevrons 4–15× (montada à esquerda)', rangeText: '50 a 600 m',
     sound: { freq: 620, low: 80, decay: 0.3, gain: 1.1, tail: 0.75 },
@@ -237,7 +243,7 @@ export const WEAPONS = {
     spread: 0.08, scopedSpread: 0.0003, moveSpread: 0.11, airSpread: 0.24, crouchMult: 0.8, adsMult: 1,
     perShot: 0, maxSpread: 0, spreadRecover: 1,
     recoil: 4.2, recoilH: 0.5, recoilRecover: 8,
-    range: 260, minFalloff: 1, speed: 0.84, zoom: [20, 4], reticle: 'tree', action: 'bolt', cycle: 0.62, suppressed: true,
+    range: 260, minFalloff: 1, speed: 0.84, zoom: [fovOf(4), fovOf(20)], reticle: 'tree', action: 'bolt', cycle: 0.62, suppressed: true,
     ballistic: { v: 900, c: 0.0009 }, zero: 200,
     caliber: '.338 Lapua Magnum', optic: 'Luneta tática 4–20× · retículo em árvore (mrad)', rangeText: '100 a 1.200 m',
     sound: { freq: 300, low: 60, decay: 0.12, gain: 0.55, tail: 0.25, suppressed: true },
@@ -252,7 +258,7 @@ export const WEAPONS = {
     spread: 0.13, scopedSpread: 0.0002, moveSpread: 0.2, airSpread: 0.35, crouchMult: 0.7, adsMult: 1,
     perShot: 0, maxSpread: 0, spreadRecover: 1,
     recoil: 9, recoilH: 0.8, recoilRecover: 4.5,
-    range: 600, minFalloff: 1, speed: 0.66, zoom: [14, 4, 1.6], reticle: 'tree', reticleFFP: true, action: 'bolt', cycle: 1.1,
+    range: 600, minFalloff: 1, speed: 0.66, zoom: [fovOf(6), fovOf(20), fovOf(50)], reticle: 'tree', reticleFFP: true, action: 'bolt', cycle: 1.1,
     ballistic: { v: 900, c: 0.00032 }, zero: 1000,
     caliber: '.50 BMG (12,7 × 99 mm)', optic: 'Luneta 6–50× (três ampliações) · retículo em árvore no primeiro plano focal', rangeText: '1.000 a 2.000 m',
     sound: { freq: 330, low: 38, decay: 0.62, gain: 1.5, tail: 2.2 },
