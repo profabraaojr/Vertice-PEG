@@ -46,16 +46,14 @@ class App {
         settings.touchDefaults = true;
         saveSettings();
       }
-      // telefone (menor lado abaixo de 500 px): começa no gráfico leve, uma única vez; vale também para
-      // quem já jogou com o antigo padrão "Média" e não muda quem escolheu outra qualidade
-      if (!settings.phoneDefaults) {
-        if (Math.min(window.screen.width, window.screen.height) < 500 && settings.quality === 'media') settings.quality = 'baixa';
-        settings.phoneDefaults = true;
+      // desfaz uma vez o gráfico leve que foi aplicado sozinho nos telefones (versões 46 e 47)
+      if (settings.phoneDefaults) {
+        if (settings.quality === 'baixa') settings.quality = 'media';
+        delete settings.phoneDefaults;
         saveSettings();
       }
     }
-    // no gráfico leve do toque, sem suavização de bordas (vale a partir da próxima abertura)
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !(this.touch && settings.quality === 'baixa'), powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -519,21 +517,15 @@ class App {
   }
 
   // ---------- laço ----------
-  // Aparelho lento: a resolução cai aos poucos (até 60%). No toque a meta é ~32 quadros por segundo e,
-  // se a resolução mínima não bastar, a qualidade passa para "Baixa".
+  // Aparelho lento: se a partida fica abaixo de ~28 quadros por segundo, a resolução cai aos poucos (até 60%).
   adaptResolution(dt) {
     if (this.state !== 'playing' || !this.map.scenery || dt > 0.5) { this.slowT = this.slowN = 0; return; }
     this.slowT += dt; this.slowN++;
     if (this.slowT < 2.5) return;
     const mean = this.slowT / this.slowN;
     this.slowT = this.slowN = 0;
-    if (mean < (this.touch ? 0.031 : 0.036)) return;
-    if (this.autoScale > 0.6) this.autoScale = Math.max(0.6, this.autoScale * 0.85);
-    else if (this.touch && settings.quality !== 'baixa') {
-      settings.quality = 'baixa';
-      saveSettings();
-      this.toast('Gráfico reduzido para manter a fluidez. Ajuste em Configurações → Gráficos.');
-    } else return;
+    if (mean < 0.036 || this.autoScale <= 0.6) return;
+    this.autoScale = Math.max(0.6, this.autoScale * 0.85);
     this.applySettings();
   }
 
