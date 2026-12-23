@@ -191,7 +191,6 @@ export class Menu {
         b.querySelector('small').textContent = def.category;
         b.querySelector('b').textContent = def.name;
         b.addEventListener('click', () => { this.app.audio.uiClick(); this.loSel[slot] = id; this.loFocus = id; this.renderLoadout(); });
-        b.addEventListener('mouseenter', () => { this.loFocus = id; this.renderDetail(); });
         box.appendChild(b);
       });
     };
