@@ -28,6 +28,10 @@ export const GESTURES = {
   svd: { kind: 'mag', guard: [0, 0.03, -0.29], grip: [0, 0, 0.015], mag: [-0.004, -0.07, -0.118], lug: [0, 0, -0.14], rock: 0.7 },
   spectre: { kind: 'mag', guard: [0, 0.036, -0.27], wide: 1.18, grip: [0, -0.001, 0], mag: [-0.004, -0.05, -0.12], lug: [0, 0, -0.12], bolt: [0.056, 0.036, 0.062, 0.075] },
   lr50: { kind: 'mag', guard: [0, 0.042, -0.3], wide: 1.4, grip: [0, -0.003, 0.002], mag: [-0.004, -0.075, -0.14], lug: [0, 0, -0.13], bolt: [0.066, 0.04, 0.08, 0.11] },
+  cometa: { kind: 'mag', guard: [0, 0.066, -0.47], wide: 1.12, grip: [0, -0.001, 0.001], mag: [-0.004, -0.08, -0.22], lug: [0, 0, -0.22], bolt: [0.066, 0.035, -0.11, 0.12] },
+  pipoca: { kind: 'single', guard: [0, -0.015, -0.35], grip: [0, -0.001, 0.001], port: [0.02, 0.075, 0.11], bolt: [0.066, 0.034, 0.03, 0.12] },
+  jujuba: { kind: 'mag', wrap: true, guard: [0, -0.03, -0.135], grip: [0, 0.001, 0], mag: [-0.004, -0.1, 0.235], lug: [0, 0, 0.235], bolt: [0.058, 0.041, 0.1, 0.09] },
+  pirueta: { kind: 'mag', guard: [0, 0.036, -0.46], wide: 1.12, grip: [0, 0.002, 0], mag: [-0.004, -0.09, -0.255], lug: [0, 0, -0.255] },
   shotgun: { kind: 'shell', guard: [0, 0.018, -0.36], grip: [0, -0.001, 0.022], port: [-0.006, -0.045, -0.1], pump: 0.085 },
 minigun: { kind: 'box', wrap: true, turn: [0.35, 0, -1.571], guard: [-0.173, -0.038, -0.24], grip: [0, 0, -0.002], mag: [0.13, -0.15, -0.05], lug: [0.08, -0.2, -0.03], out: [0.08, -0.32, 0.12] },
   launcher: { kind: 'rocket', wrap: true, guard: [0, -0.03, -0.239], grip: [0, 0.002, -0.005], shell: [-0.02, 0.028, -0.6] },
@@ -83,7 +87,8 @@ export function reloadPose(p, out, type = 'ar', cycle = 1) {
   out.propOn = false; out.magOn = true; out.knock = 0; out.pump = 0; out.slide = 0; out.slideOpen = false; out.rocket = 0; out.rocketOn = true; out.bolt = 0;
   out.tilt = p > 0 ? smooth(p, 0.0, 0.14) * (1 - smooth(p, 0.78, 0.96)) : 0;
   const hit = (at, w) => { out.knock = Math.max(out.knock, 1 - Math.abs(p - at) / w); };
-  let bolt = cycle < 1 ? cycle : p > 0.8 ? (p - 0.8) / 0.2 : 1;
+  // tiro único: o vaivém do ferrolho se estende pela recarga inteira, com pausa aberto
+  let bolt = G.kind === 'single' ? (p <= 0 ? 1 : p < 0.18 ? p * 2.75 : p < 0.72 ? 0.5 : 0.5 + (p - 0.72) * 1.786) : cycle < 1 ? cycle : p > 0.8 ? (p - 0.8) / 0.2 : 1;
   switch (G.kind) {
     case 'box':
     case 'mag': {
@@ -148,6 +153,18 @@ export function reloadPose(p, out, type = 'ar', cycle = 1) {
       }
       break;
     }
+    case 'single': {
+      // a mão do gatilho abre o ferrolho e espera; a de apoio traz um cartucho; o ferrolho fecha
+      const k = p < 0.5 ? smooth(p, 0.12, 0.3) : 1 - smooth(p, 0.7, 0.88);
+      const away = p < 0.4 ? smooth(p, 0.16, 0.32) : 1 - smooth(p, 0.42, 0.62);
+      carry(out.hand, C, _t0.set(G.port[0] - 0.04, G.port[1] - 0.01, G.port[2]), PALMUP, k, 0.04);
+      out.hand.premultiply(_m.makeTranslation(-0.1 * away * k, -0.34 * away * k, 0.08 * away * k));
+      const into = smooth(p, 0.62, 0.7);
+      out.propOn = p > 0.36 && p < 0.7;
+      out.prop.makeTranslation(G.port[0] - 0.1 * away, G.port[1] - 0.34 * away, G.port[2] + 0.08 * away - 0.09 * into);
+      hit(0.66, 0.05);
+      break;
+    }
     case 'rocket': {
       const k = p < 0.4 ? smooth(p, 0.03, 0.16) : 1 - smooth(p, 0.78, 0.94);
       const away = p < 0.4 ? smooth(p, 0.08, 0.24) : 1 - smooth(p, 0.3, 0.5);
@@ -181,7 +198,7 @@ function makeProp(kind, n = 6) {
   const g = new THREE.Group();
   const cyl = (r, l, z, m, x = 0, y = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 12).rotateX(Math.PI / 2).translate(x, y, z), m); g.add(o); };
   shellGeo = shellGeo || { red: gunMat('polymer', 0xa02a22), brass: gunMat('brass', 0xc9a24a), dark: gunMat('polymer', 0x1c1e22) };
-  if (kind === 'shell') { cyl(0.0095, 0.05, -0.006, shellGeo.red); cyl(0.0099, 0.013, 0.024, shellGeo.brass); } else {
+  if (kind === 'single') { cyl(0.0125, 0.114, 0.02, shellGeo.brass); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0074, 0.05, 12).rotateX(-Math.PI / 2).translate(0, 0, -0.062), shellGeo.dark)); } else if (kind === 'shell') { cyl(0.0095, 0.05, -0.006, shellGeo.red); cyl(0.0099, 0.013, 0.024, shellGeo.brass); } else {
     cyl(0.026, 0.012, 0.012, shellGeo.dark); cyl(0.009, 0.016, 0.024, shellGeo.dark);
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (n === 6 ? 0.52 : 0.45); cyl(0.0065, 0.03, -0.006, shellGeo.brass, Math.cos(a) * 0.0185, Math.sin(a) * 0.0185); }
   }
@@ -194,7 +211,7 @@ export function moveParts(gun, type, R, loading) {
   if (gun.mag) { setM(gun.mag, R.mag); gun.mag.visible = R.magOn; }
   if (gun.pump) gun.pump.position.z = R.pump * (G.pump || 0);
   if (G.bolt && gun.slide) gun.slide.position.z = R.slide;
-  if (G.kind === 'shell' || G.kind === 'cyl') {
+  if (G.kind === 'shell' || G.kind === 'cyl' || G.kind === 'single') {
     if (!gun.prop) { gun.prop = makeProp(G.kind, gun.rounds); gun.group.add(gun.prop); }
     gun.prop.visible = R.propOn;
     if (R.propOn) { gun.prop.matrix.copy(R.prop); gun.prop.matrixWorldNeedsUpdate = true; }

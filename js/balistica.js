@@ -3,13 +3,15 @@
 // Forças: gravidade e arrasto do ar. O arrasto usa a velocidade do projétil em relação ao ar, de
 // modo que vento lateral, frontal e traseiro agem pela mesma conta, sem fórmulas separadas. O
 // coeficiente de arrasto varia com o número de Mach (tabelas padrão G1 e G7) e é escalado pelo
-// coeficiente balístico (BC) de cada munição. Atmosfera padrão ao nível do mar, 15 °C.
-// Não entram na conta: rotação do projétil (deriva giroscópica) e rotação da Terra (Coriolis).
+// coeficiente balístico (BC) de cada munição. Atmosfera padrão, 15 °C ao nível do mar, mais rala com a altura.
+// Com `E` (ver earth) entram também a Terra e o giro: curvatura (a gravidade aponta para o centro do
+// planeta e o terreno desce com a distância), rotação da Terra (Coriolis) e deriva giroscópica.
+// São números de jogo, aproximados: não servem de referência para tiro real.
 export const G = 9.80665;
 const RHO = 1.225; // kg/m³
 const MACH = 340.3; // velocidade do som, m/s
 const BC_SI = 703.0696; // lb/pol² → kg/m²
-const K = (Math.PI / 8) * RHO / BC_SI;
+const K0 = (Math.PI / 8) * RHO / BC_SI;
 
 // pares Mach, Cd
 const DRAG = {
@@ -37,6 +39,7 @@ function cd(tab, m) {
 // Munição de cada arma, com valores típicos de catálogo para o calibre:
 // v: velocidade na boca (m/s) · bc/g: coeficiente balístico e tabela · m: massa (g)
 // sh: altura da linha de mira sobre o cano (m) · zero: distância de regulagem (m)
+// sg: estabilidade giroscópica (0 = sem giro), que governa a deriva para a direita
 const LOADS = {
   vp9: { v: 365, bc: 0.149, g: 'G1', m: 8.0, sh: 0.02, zero: 25 },
   guara: { v: 290, bc: 0.08, g: 'G1', m: 6.2, sh: 0.02, zero: 25 },
@@ -54,32 +57,59 @@ const LOADS = {
   svd: { v: 830, bc: 0.206, g: 'G7', m: 9.9, sh: 0.055, zero: 300 },
   spectre: { v: 900, bc: 0.322, g: 'G7', m: 16.2, sh: 0.055, zero: 200 },
   lr50: { v: 860, bc: 1.05, g: 'G1', m: 48.6, sh: 0.06, zero: 1000 },
-  bulldog: { v: 400, bc: 0.045, g: 'G1', m: 3.5, sh: 0.02, zero: 25 },
+  cometa: { v: 980, bc: 0.387, g: 'G7', m: 64, sg: 2.1, sh: 0.083, zero: 500 },
+  pipoca: { v: 980, bc: 0.387, g: 'G7', m: 64, sg: 2.1, sh: 0.112, zero: 500 },
+  jujuba: { v: 780, bc: 0.45, g: 'G7', m: 59, sg: 1.7, sh: 0.115, zero: 300 },
+  pirueta: { v: 820, bc: 0.38, g: 'G7', m: 48.3, sg: 1.6, sh: 0.125, zero: 300 },
+  bulldog: { v: 400, bc: 0.045, g: 'G1', m: 3.5, sg: 0, sh: 0.02, zero: 25 },
   m134: { v: 850, bc: 0.2, g: 'G7', m: 9.5, sh: 0.1, zero: 100 },
 };
 export const loadOf = (def) => LOADS[def.id] || LOADS.kestrel;
 
-// Avança o projétil b { x, y, z, vx, vy, vz, t } por h segundos (ponto médio). w: vento { x, z }.
+// ---------- Terra
+export const EARTH_R = 6371000; // raio médio, m
+const OMEGA = 7.2921e-5; // rotação, rad/s
+// Quanto o terreno (e o alvo sobre ele) fica abaixo do plano horizontal do atirador a d metros.
+export const curveDrop = (d) => (d * d) / (2 * EARTH_R);
+// lat: latitude em graus (sul negativa) · az: rumo do tiro em graus (0 = norte, 90 = leste) · z0: linha de tiro.
+// Devolve 2Ω nos eixos do jogo (x = direita, y = cima, −z = para a frente).
+export function earth(lat, az, z0 = 0) {
+  const f = (lat * Math.PI) / 180, a = (az * Math.PI) / 180, k = 2 * OMEGA;
+  return { x: -k * Math.cos(f) * Math.sin(a), y: k * Math.sin(f), z: -k * Math.cos(f) * Math.cos(a), z0 };
+}
+// Deriva giroscópica acumulada (fórmula de Litz), em metros para a direita de quem atira.
+export const spinDrift = (L, t) => { const s = L.sg ?? 1.6; return s ? 0.03175 * (s + 1.2) * t ** 1.83 : 0; };
+
+// Avança o projétil b { x, y, z, vx, vy, vz, t } por h segundos (ponto médio). w: vento { x, z }; E: ver earth.
 export const STEP = 0.002;
-export function advance(b, L, w, h) {
-  const tab = DRAG[L.g];
+export function advance(b, L, w, h, E = null) {
+  const tab = DRAG[L.g], K = K0 * Math.exp(-Math.max(0, b.y) / 10400);
   const k = (vx, vy, vz) => { const v = Math.hypot(vx - w.x, vy, vz - w.z); return (K * v * cd(tab, v / MACH)) / L.bc; };
   let q = k(b.vx, b.vy, b.vz);
   const mx = b.vx - q * (b.vx - w.x) * h * 0.5, my = b.vy - (q * b.vy + G) * h * 0.5, mz = b.vz - q * (b.vz - w.z) * h * 0.5;
   q = k(mx, my, mz);
   b.x += mx * h; b.y += my * h; b.z += mz * h;
   b.vx -= q * (mx - w.x) * h; b.vy -= (q * my + G) * h; b.vz -= q * (mz - w.z) * h;
+  if (E) {
+    // Coriolis: a = −2Ω × v; a gravidade se inclina para o centro da Terra conforme o tiro avança
+    b.vx -= (E.y * mz - E.z * my) * h;
+    b.vy -= (E.z * mx - E.x * mz) * h;
+    b.vz -= (E.x * my - E.y * mx) * h + (G * (b.z - E.z0) * h) / EARTH_R;
+    // giro: deslocamento para a direita da trajetória
+    const s = spinDrift(L, b.t + h) - spinDrift(L, b.t), hl = Math.hypot(b.vx, b.vz) || 1;
+    b.x -= (b.vz / hl) * s; b.z += (b.vx / hl) * s;
+  }
   b.t += h;
 }
 
 const CALM = { x: 0, z: 0 };
 // Voo na vertical, sem vento, com a linha de mira na horizontal: altura em relação à mira nas distâncias pedidas.
-export function profile(L, angle, dists, wind = CALM) {
+export function profile(L, angle, dists, wind = CALM, E = null) {
   const b = { x: 0, y: -L.sh, z: 0, vx: 0, vy: L.v * Math.sin(angle), vz: -L.v * Math.cos(angle), t: 0 };
   const out = [];
   for (const d of [...dists].sort((p, q) => p - q)) {
     let px = b.x, py = b.y, pz = b.z, pt = b.t;
-    while (-b.z < d && b.t < 12 && b.vz < -20) { px = b.x; py = b.y; pz = b.z; pt = b.t; advance(b, L, wind, STEP); }
+    while (-b.z < d && b.t < 20 && b.vz < -20) { px = b.x; py = b.y; pz = b.z; pt = b.t; advance(b, L, wind, STEP, E); }
     if (-b.z < d) { out.push(null); continue; }
     const f = b.z === pz ? 1 : (-d - pz) / (b.z - pz);
     out.push({ d, y: py + (b.y - py) * f, x: px + (b.x - px) * f, t: pt + (b.t - pt) * f, v: Math.hypot(b.vx, b.vy, b.vz) });
@@ -88,6 +118,7 @@ export function profile(L, angle, dists, wind = CALM) {
 }
 
 // Ângulo entre o cano e a linha de mira para a arma acertar no centro a Z metros (null = fora do alcance).
+const MAX_ANGLE = 0.11; // rad
 const zeros = new Map();
 export function zeroAngle(L, Z) {
   const key = `${L.v}|${L.bc}|${L.sh}|${Z}`;
@@ -98,7 +129,7 @@ export function zeroAngle(L, Z) {
     if (!r) break;
     if (Math.abs(r.y) < 1e-5 * Z) { ok = true; break; }
     a -= r.y / Z;
-    if (a > 0.09) break; // acima de 5° a mira não tem mais ajuste
+    if (a > MAX_ANGLE) break; // acima disso a base da mira não tem mais inclinação
   }
   const v = ok ? a : null;
   zeros.set(key, v);

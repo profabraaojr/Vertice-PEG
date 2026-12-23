@@ -246,6 +246,7 @@ const hipUp = { pos: [0.05, -0.33, 0.17], rot: [0.02, 0.04, 0], head: NONE, tilt
 const HOLD = {
   bullpup: rifle(0.01), ar: rifle(), ar2: rifle(-0.012, -0.01), smg: rifle(0.008, -0.07), shotgun: rifle(0.018),
   sniper: rifle(-0.014), svd: rifle(-0.01), spectre: rifle(-0.018), lr50: rifle(-0.034, -0.03), m82: rifle(-0.034, -0.06),
+  cometa: rifle(-0.045, -0.1), pipoca: rifle(-0.05, -0.12), jujuba: rifle(-0.03), pirueta: rifle(-0.045, -0.08),
   // no quadril, com os canos abaixo das mãos; ao patrulhar, a boca só baixa um pouco
   minigun: { up: hipUp, low: { ...hipUp, pos: [0.05, -0.36, 0.17], rot: [-0.18, 0.1, 0] } },
   // tubo apoiado sobre o ombro direito

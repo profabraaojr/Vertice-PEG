@@ -35,18 +35,18 @@ const RETICLES = {
   },
   // prisma 4×: chevron vermelho iluminado e marcas de queda abaixo dele
   prisma(ctx, cx, cy, mil, R, ink) {
-    const q = Math.max(mil, R / 150), red = ink === '#0b0c0d' ? '#ff2a1a' : ink;
+    const q = mil, red = ink === '#0b0c0d' ? '#ff2a1a' : ink; // medidas reais: barras a 10, 15, 20 e 25 mil
     ctx.strokeStyle = red; ctx.lineWidth = Math.max(2, q * 0.9); ctx.lineJoin = 'miter';
     ctx.beginPath(); ctx.moveTo(cx - 4 * q, cy + 6 * q); ctx.lineTo(cx, cy); ctx.lineTo(cx + 4 * q, cy + 6 * q); ctx.stroke();
     ctx.fillStyle = ink;
     const lw = Math.max(1.2, q * 0.3);
-    ctx.fillRect(cx - lw / 2, cy + 9 * q, lw, 30 * q);
-    [8, 6.4, 5, 4].forEach((w, i) => ctx.fillRect(cx - w * q / 2, cy + (13 + i * 7) * q, w * q, lw));
+    ctx.fillRect(cx - lw / 2, cy + 8 * q, lw, 19 * q);
+    [8, 6.4, 5, 4].forEach((w, i) => ctx.fillRect(cx - w * q / 2, cy + (10 + i * 5) * q - lw / 2, w * q, lw));
     for (const s of [-1, 1]) ctx.fillRect(s < 0 ? cx - R : cx + R * 0.62, cy - q * 0.8, R * 0.38, q * 1.6);
   },
   // LPVO: ponto central aceso, ferradura e cruz fina com marcas
   lpvo(ctx, cx, cy, mil, R, ink) {
-    const q = Math.max(mil, R / 170), red = ink === '#0b0c0d' ? '#ff2a1a' : ink;
+    const q = mil, red = ink === '#0b0c0d' ? '#ff2a1a' : ink;
     ctx.strokeStyle = red; ctx.lineWidth = Math.max(2, q * 0.8);
     ctx.beginPath(); ctx.arc(cx, cy, 9 * q, Math.PI * 0.75, Math.PI * 2.25); ctx.stroke();
     ctx.fillStyle = red; ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, q * 0.7), 0, Math.PI * 2); ctx.fill();
@@ -55,15 +55,18 @@ const RETICLES = {
     for (const s of [-1, 1]) { ctx.fillRect(s < 0 ? cx - 45 * q : cx + 12 * q, cy - lw / 2, 33 * q, lw); ctx.fillRect(s < 0 ? cx - R : cx + 45 * q, cy - post / 2, R - 45 * q, post); }
     ctx.fillRect(cx - lw / 2, cy + 12 * q, lw, 33 * q);
     ctx.fillRect(cx - post / 2, cy + 45 * q, post, R - 45 * q);
-    for (let i = 0; i < 4; i++) { const w = (7 - i) * q; ctx.fillRect(cx - w / 2, cy + (17 + i * 7) * q, w, lw); for (const s of [-1, 1]) ctx.fillRect(cx + s * (17 + i * 7) * q, cy - 1.6 * q, lw, 3.2 * q); }
+    for (let i = 0; i < 4; i++) { const w = (7 - i) * q; ctx.fillRect(cx - w / 2, cy + (15 + i * 5) * q - lw / 2, w, lw); for (const s of [-1, 1]) ctx.fillRect(cx + s * (15 + i * 5) * q - lw / 2, cy - 1.6 * q, lw, 3.2 * q); }
   },
   // digital: cruz aberta e cantos, para a mira noturna e térmica
   digital(ctx, cx, cy, mil, R, ink) {
-    const q = R / 150, lw = Math.max(1.6, q * 0.9);
+    const q = R / 150, lw = Math.max(1.6, q * 0.9); // os braços vão de 10 a 70 mil, com um traço a cada 10
     ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.lineWidth = lw;
-    for (const s of [-1, 1]) { ctx.fillRect(s < 0 ? cx - 40 * q : cx + 8 * q, cy - lw / 2, 32 * q, lw); ctx.fillRect(cx - lw / 2, s < 0 ? cy - 40 * q : cy + 8 * q, lw, 32 * q); }
+    for (const s of [-1, 1]) {
+      ctx.fillRect(s < 0 ? cx - 70 * mil : cx + 10 * mil, cy - lw / 2, 60 * mil, lw); ctx.fillRect(cx - lw / 2, s < 0 ? cy - 70 * mil : cy + 10 * mil, lw, 60 * mil);
+      for (let i = 2; i <= 7; i++) { const h = 2.5 * mil; ctx.fillRect(cx + s * i * 10 * mil - lw / 2, cy - h, lw, h * 2); ctx.fillRect(cx - h, cy + s * i * 10 * mil - lw / 2, h * 2, lw); }
+    }
     ctx.fillRect(cx - lw * 0.8, cy - lw * 0.8, lw * 1.6, lw * 1.6);
-    const e = 62 * q, k = 14 * q;
+    const e = Math.max(90 * mil, 62 * q), k = 14 * q;
     for (const a of [-1, 1]) for (const b of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + a * e, cy + b * (e - k)); ctx.lineTo(cx + a * e, cy + b * e); ctx.lineTo(cx + a * (e - k), cy + b * e); ctx.stroke(); }
   },
   // chevrons (Estepe-63; id interno 'pso'): chevron principal, três chevrons de correção, escala de deriva e curva de distância
@@ -80,13 +83,14 @@ const RETICLES = {
       const h = i % 5 === 0 ? 1.1 : 0.55;
       ctx.beginPath(); ctx.moveTo(cx + sx * i * mil, cy + 2 * mil); ctx.lineTo(cx + sx * i * mil, cy + (2 - h) * mil); ctx.stroke();
     }
-    // curva de estimativa de distância (canto inferior esquerdo)
+    // curva de distância: altura aparente de um alvo de 1,70 m entre 200 e 1.000 m
+    const X = (n) => cx + (-9.2 + (n - 2) * 0.8) * mil, base = cy + 10.8 * mil;
     ctx.beginPath();
-    for (let i = 0; i <= 20; i++) { const t = i / 20; const x = cx - 9 * mil + t * 4.5 * mil; const y = cy + 6.5 * mil - (2.2 * mil) / (0.6 + t * 2.2); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    for (let n = 2; n <= 10.01; n += 0.25) { const y = base - (17 / n) * mil; n > 2 ? ctx.lineTo(X(n), y) : ctx.moveTo(X(n), y); }
     ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx - 9 * mil, cy + 6.5 * mil); ctx.lineTo(cx - 4.5 * mil, cy + 6.5 * mil); ctx.stroke();
-    ctx.font = `${Math.max(9, mil * 0.9)}px sans-serif`; ctx.textAlign = 'center';
-    [2, 4, 6, 8, 10].forEach((n, i) => ctx.fillText(String(n), cx - 9 * mil + i * 1.1 * mil, cy + 7.6 * mil));
+    ctx.beginPath(); ctx.moveTo(X(2), base); ctx.lineTo(X(10), base); ctx.stroke();
+    ctx.font = `${Math.max(8, mil * 0.8)}px sans-serif`; ctx.textAlign = 'center';
+    for (const n of [2, 4, 6, 8, 10]) ctx.fillText(String(n), X(n), base + mil * 1.05);
   },
   // árvore (mrad): cruz fina com marcas de 0,5 mil e linhas de pontos de deriva abaixo do centro
   tree(ctx, cx, cy, mil, R, ink) {
@@ -204,6 +208,51 @@ const RETICLES = {
     if (far > 12) V(0, 12, far, t);
     ctx.fillStyle = ink === '#0b0c0d' ? '#e5261c' : ink;
     ctx.beginPath(); ctx.arc(cx, cy, Math.max(0.9, mil * 0.04), 0, Math.PI * 2); ctx.fill();
+  },
+  // malha (Lince, FFP): ponto isolado, réguas com escala de 0,1 mil entre 5 e 6, triângulos de meio mil
+  // e pontos de queda e vento abaixo do centro
+  malha(ctx, cx, cy, mil, R, ink) {
+    const lw = Math.max(0.9, mil * 0.035), px = (v) => cx + v * mil, py = (v) => cy + v * mil;
+    const fine = mil >= 13, half = mil >= 9;
+    const H = (x0, x1, y) => ctx.fillRect(px(x0), py(y) - lw / 2, (x1 - x0) * mil, lw);
+    const V = (x, y0, y1) => ctx.fillRect(px(x) - lw / 2, py(y0), lw, (y1 - y0) * mil);
+    const dot = (x, y, r, min) => { ctx.beginPath(); ctx.arc(px(x), py(y), Math.max(min, r * mil), 0, Math.PI * 2); ctx.fill(); };
+    ctx.fillStyle = ink;
+    H(-12, -0.19, 0); H(0.19, 12, 0); V(0, -6, -0.19);
+    for (const s of [-1, 1]) {
+      for (let i = 1; i <= 12; i++) V(s * i, -0.3, 0.3);
+      if (fine) for (let k = 2; k < 25; k++) if (k % 5) V((s * k) / 5, 0, k === 2 ? 0.09 : 0.15); // 0,2 mil, para baixo
+      if (half) for (let i = 0; i < 5; i++) { // triângulos de meio mil
+        const x = s * (i + 0.5); ctx.beginPath(); ctx.moveTo(px(x - 0.06), py(-0.15)); ctx.lineTo(px(x + 0.06), py(-0.15)); ctx.lineTo(px(x), py(-0.03)); ctx.fill();
+      }
+      if (fine) for (let k = 1; k < 10; k++) { if (k % 2) V(s * (5 + k / 10), -0.15, 0); else V(s * (5 + k / 10), 0, 0.15); } // escala de 0,1 mil
+      if (half) for (let i = 6; i < 12; i++) V(s * (i + 0.5), -0.15, 0.15);
+    }
+    for (let i = 1; i <= 6; i++) { H(-0.3, 0.3, -i); if (half && i > 1 && i < 6) H(-0.15, 0.15, -i + 0.5); }
+    if (fine) {
+      H(-0.05, 0.05, -0.4); H(-0.1, 0.1, -0.6); H(-0.1, 0.1, -0.8);
+      for (let k = 1; k < 10; k++) { if (k % 2) H(0, 0.15, -5 - k / 10); else H(-0.15, 0, -5 - k / 10); }
+    }
+    // haste de baixo: interrompida em cada mil inteiro, onde fica um ponto
+    for (let i = 0; i < 12; i++) V(0, i + (i ? 0.1 : 0.19), i + 0.9);
+    if (fine) for (let k = 2; k < 60; k++) if (k % 5) H(k === 2 ? -0.05 : -0.1, k === 2 ? 0.05 : 0.1, k / 5);
+    for (let y = 1; mil >= 7 && y <= 12; y++) { // em ampliação baixa os pontos virariam uma mancha sobre o alvo
+      dot(0, y, 0.03, 0.7); H(-0.2, -0.1, y); H(0.1, 0.2, y);
+      if (y > 10) continue;
+      const w = y < 5 ? 3 : 4;
+      for (let k = 2; k <= w * 5; k++) { const one = k % 5 === 0; if (one || fine) for (const s of [-1, 1]) dot((s * k) / 5, y, one ? 0.05 : 0.027, one ? 0.9 : 0.55); }
+      if (half) for (let i = 0; i < (y > 5 ? 4 : 3); i++) for (const s of [-1, 1]) dot(s * (i + 0.5), y - 0.5, 0.032, 0.6);
+    }
+    const fs = Math.max(6.5, mil * 0.3);
+    if (mil >= 7) {
+      ctx.font = `${fs}px Arial, Helvetica, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const i of [2, 4, 6]) { for (const s of [-1, 1]) ctx.fillText(String(i), px(s * i), py(-0.59)); ctx.fillText(String(i), px(-0.54), py(-i)); }
+      for (const i of [2, 4, 6, 8, 10]) for (const s of [-1, 1]) ctx.fillText(String(i), px(s * ((i < 5 ? 3 : 4) + 0.32)), py(i));
+      ctx.textBaseline = 'alphabetic';
+    }
+    const t = Math.max(3, mil * 0.3), far = R / mil + 1;
+    if (far > 12) { ctx.fillRect(cx - R, cy - t / 2, R - 12 * mil, t); ctx.fillRect(cx + 12 * mil, cy - t / 2, R - 12 * mil, t); ctx.fillRect(cx - t / 2, cy + 12 * mil, t, R - 12 * mil); }
+    dot(0, 0, 0.045, 1);
   },
   // postes (Cume): três postes grossos, cruz fina e ponto central aceso
   postes(ctx, cx, cy, mil, R, ink) {

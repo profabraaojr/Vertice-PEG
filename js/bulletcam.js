@@ -11,7 +11,7 @@ import { rand, clamp, lerp } from './utils.js';
 
 const MIN_DIST = 8;
 const T_MUZZLE = 0.85, T_IMPACT = 1.0;
-const SNIPER = new Set(['longinus', 'm82', 'svd', 'spectre', 'lr50']);
+const SNIPER = new Set(['longinus', 'm82', 'svd', 'spectre', 'lr50', 'cometa', 'pipoca', 'jujuba', 'pirueta']);
 const OUT = new Set(['m134']); // cadência alta demais para interromper a cada eliminação
 const UP = new THREE.Vector3(0, 1, 0);
 const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -81,7 +81,7 @@ export class BulletCam {
   bulletFor(def) {
     if (!this.models.has(def.id)) {
       const sn = SNIPER.has(def.id), pistol = def.slot === 'secondary' || def.model.type === 'smg';
-      const big = def.id === 'm82' || def.id === 'lr50' ? 1.25 : 1;
+      const big = def.id === 'cometa' || def.id === 'pipoca' ? 1.45 : ['m82', 'lr50', 'jujuba', 'pirueta'].includes(def.id) ? 1.25 : 1;
       const [r, len, round] = pistol ? [0.0125, 0.042, 1.75] : sn ? [0.0125 * big, 0.082 * big, 1.6] : [0.0105, 0.058, 1.6];
       const steel = new THREE.MeshStandardMaterial({ color: 0xdfe3ea, metalness: 1, roughness: 0.13, envMap: gunEnvironment(), envMapIntensity: 1.5 });
       const dark = new THREE.MeshStandardMaterial({ color: 0x4d5056, metalness: 1, roughness: 0.35, envMap: gunEnvironment() });

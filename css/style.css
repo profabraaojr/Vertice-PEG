@@ -839,3 +839,20 @@ body.cine #touch-ui { visibility: hidden; }
   body.scoped #train-hud .tr-panel { max-width: calc(50vw - 47vh - 14px); left: calc(6px + env(safe-area-inset-left, 0px)); padding: 6px 8px; font-size: 11px; }
   body.scoped #train-hud .tr-panel h4, body.scoped #train-hud .tr-min { display: none; }
 }
+
+/* ---------------- guia das lunetas e torres do estande ---------------- */
+.gm-title { margin: 20px 0 6px; font-family: var(--head); font-size: 20px; letter-spacing: 0.03em; color: var(--accent); }
+.gm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.gm-grid canvas { display: block; width: 100%; aspect-ratio: 1; }
+.gm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.gm-table th, .gm-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.gm-table th { width: 38px; font-family: var(--head); font-size: 18px; color: var(--accent-2); }
+.gm-table b { display: block; }
+.gm-table span { color: var(--muted); }
+.gm-steps { margin: 0; padding-left: 22px; font-size: 14px; line-height: 1.5; }
+.gm-steps li { margin-bottom: 7px; }
+.gm-res { margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: rgba(0, 0, 0, 0.28); font-size: 15px; line-height: 1.5; }
+@media (max-width: 760px) { .gm-grid { grid-template-columns: 1fr; } }
+.tr-turn { display: inline-flex; gap: 3px; vertical-align: middle; }
+.tr-turn button { pointer-events: auto; min-width: 26px; height: 24px; padding: 0 5px; font: inherit; font-size: 11px; color: var(--text); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line-strong); border-radius: 3px; cursor: pointer; touch-action: none; }
+body.touch .tr-turn button { min-width: 36px; height: 34px; }

@@ -1,7 +1,8 @@
 // Centro de Treinamento: estande de tiro de longa distância e dojô de cortes em bambu.
 //
-// Estande: alvos de aço com anéis a 25, 50, 100, 150 e 200 m (pista extrema: 500 a 2.000 m).
-// Todo disparo é um projétil em voo (js/balistica.js): gravidade, arrasto e vento agem a cada passo,
+// Estande: alvos de aço com anéis a 25, 50, 100, 150 e 200 m (pista extrema: 500 a 2.000 m; ultra:
+// 2.500 a 4.000 m, com o terreno acompanhando a curvatura da Terra).
+// Todo disparo é um projétil em voo (js/balistica.js): gravidade, arrasto, vento, giro e rotação da Terra agem a cada passo,
 // e o acerto acontece onde e quando a trajetória encontra a placa, o poste, o muro ou o chão.
 // Dojô: suportes de bambu cortados pela espada na altura da mira; golpe leve corta na diagonal
 // (alternando o lado) e golpe pesado corta na horizontal.
@@ -11,15 +12,22 @@ import { RANGE, cellToWorld } from './map.js';
 import { pick, rand, shuffle } from './utils.js';
 import * as TX from './textures.js';
 import { WIND_SCENARIOS } from './wind.js';
-import { G, STEP, advance, loadOf, profile, zeroAngle } from './balistica.js';
+import { G, STEP, advance, curveDrop, earth, loadOf, profile, zeroAngle } from './balistica.js';
 
 const SOUND = 343; // m/s: o "tim" do aço chega depois do disparo nas distâncias longas
 const _p = new THREE.Vector3();
 const EXTREME = [500, 1000, 1500, 2000];
+const ULTRA = [2500, 3000, 3500, 4000];
+export const LAT = -20; // latitude do estande, em graus (sul)
+export const HEADINGS = { norte: 0, leste: 90, sul: 180, oeste: 270 };
+export const CLICK = 0.1; // um clique das torres da luneta, em mil
+const DIAL = { e: [-10, 60], w: [-20, 20] }; // curso das torres, em mil
 // birutas maiores ao longo da pista extrema (x, z), legíveis pela luneta
 export const EXTREME_SOCKS = [[-34, -417], [36, -777], [-40, -1267], [44, -1777]];
-const ZEROS = [25, 50, 100, 200, 300, 500, 800, 1000, 1200, 1500, 2000];
+export const ULTRA_SOCKS = [[-34, -417], [44, -1267], [-62, -2200], [66, -2800], [-84, -3300], [60, -3800]];
+const ZEROS = [25, 50, 100, 200, 300, 500, 800, 1000, 1200, 1500, 2000, 2500, 3000, 3500];
 const CHUNK = STEP * 4; // trecho de voo conferido por vez contra o cenário (cerca de 7 m)
+const groundY = (z) => (z < RANGE.fireZ ? -curveDrop(RANGE.fireZ - z) : 0); // altura do terreno com a curvatura
 const PLATE_KG = 78.5; // aço de 10 mm: massa por m²
 const _n = new THREE.Vector3(0, 0, 1);
 const _z = new THREE.Vector3(0, 0, 1);
@@ -65,8 +73,15 @@ export class Training {
     this.area = cfg.area === 'dojo' ? 'dojo' : 'range';
     this.challenge = cfg.variant === 'challenge';
     // pista extrema: alvos de 500 a 2.000 m além da barreira, impacto com atraso (tempo de voo)
-    this.extreme = this.area === 'range' && cfg.lane === 'extreme';
-    this.distances = this.extreme ? EXTREME : RANGE.distances;
+    this.ultra = this.area === 'range' && cfg.lane === 'ultra';
+    this.extreme = this.ultra || (this.area === 'range' && cfg.lane === 'extreme');
+    this.distances = this.ultra ? ULTRA : this.extreme ? EXTREME : RANGE.distances;
+    this.farZ = this.ultra ? -4900 : -2720; // fim do terreno
+    const az = HEADINGS[cfg.heading] ?? 90;
+    this.earth = earth(LAT, az, RANGE.fireZ);
+    this.earth0 = earth(LAT, az, 0); // a mesma Terra para as contas que partem de z = 0
+    this.showDope = cfg.dope !== 'hide';
+    this.dial = {}; // cliques das torres, por arma: { e, w } em mil
     this.zeroSel = {}; // zeragem escolhida no painel, por arma (sem escolha = a da arma)
     this.bullets = [];
     this.lastTrigger = -1;
@@ -92,7 +107,13 @@ export class Training {
     this.buildPlates();
     this.buildStalks();
     if (this.area === 'range') {
-      this.onKey = (e) => { if (e.code === 'KeyZ' && this.game.active && !e.repeat) this.cycleZero(); };
+      this.onKey = (e) => { 
+        if (!this.game.active) return;
+        if (e.code === 'KeyZ' && !e.repeat) this.cycleZero();
+        const t = { ArrowUp: ['e', 1], ArrowDown: ['e', -1], ArrowRight: ['w', 1], ArrowLeft: ['w', -1] }[e.code];
+        if (t) { e.preventDefault(); this.turn(t[0], t[1] * (e.shiftKey ? 10 : 1)); }
+        if (e.code === 'Backspace') { e.preventDefault(); this.turn('zero'); }
+      };
       window.addEventListener('keydown', this.onKey);
     }
     if (this.area === 'range' && this.challenge) {
@@ -116,10 +137,14 @@ export class Training {
 
   buildPlates() {
     const g = this.game;
-    const layout = this.extreme
+    const layout = this.ultra
+      ? { 2500: [-30, 22], 3000: [-14, 40], 3500: [-56, 7], 4000: [-34, 22] }
+      : this.extreme
       ? { 500: [-12, 12], 1000: [-10, 15], 1500: [-26, 8], 2000: [-6, 18] } // ângulos distintos: nenhum alvo encobre outro
       : { 25: [-9, 9], 50: [-7, 7], 100: [-5.5, 5.5], 150: [-1.6, 1.6], 200: [-4, 4] };
-    const radius = this.extreme
+    const radius = this.ultra
+      ? { 2500: 3, 3000: 3.4, 3500: 3.8, 4000: 4.2 }
+      : this.extreme
       ? { 500: 1.0, 1000: 1.5, 1500: 2.0, 2000: 2.6 }
       : { 25: 0.25, 50: 0.3, 100: 0.42, 150: 0.55, 200: 0.7 };
     const post = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.8 });
@@ -129,7 +154,8 @@ export class Training {
         const R = radius[d];
         const z = RANGE.fireZ - d;
         const grp = new THREE.Group();
-        grp.position.set(x, 0, z);
+        const gy = this.extreme ? groundY(z) : 0;
+        grp.position.set(x, gy, z);
         const hingeY = Math.max(1.55 + R, 2 * R + 0.55); // a placa inteira fica acima do chão
         for (const sx of [-1, 1]) {
           const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08 * (1 + R), hingeY + 0.1, 0.08 * (1 + R)), post);
@@ -157,56 +183,61 @@ export class Training {
         pivot.add(glow);
         g.scene.add(grp);
         this.objects.push(grp);
-        this.plates.push({ d, x, z, R, cy: hingeY - 0.2 - R, hingeY, pivot, glow, swing: 0, vel: 0, hits: [] });
+        this.plates.push({ d, x, z, R, cy: gy + hingeY - 0.2 - R, hingeY: gy + hingeY, pivot, glow, swing: 0, vel: 0, hits: [] });
       }
     }
   }
 
-  // terreno aberto até 2,7 km, sem a barreira do fundo; neblina e plano de corte da câmera ampliados
+  // terreno aberto até 2,7 km (ultra: 4,9 km), curvo como a Terra, sem a barreira do fundo; neblina e
+  // plano de corte da câmera ampliados
   buildExtreme() {
     const g = this.game;
     g.scene.traverse((o) => { if (o.userData.rangeBack && o.visible) { o.visible = false; this.hidden.push(o); } });
     const add = (m) => { g.scene.add(m); this.objects.push(m); return m; };
-    const L = 2500, z0 = -240;
+    const z0 = -240, L = z0 - (this.ultra ? this.farZ : -2740), U = this.ultra;
     const tex = TX.groundSand(13);
     tex.repeat.set(1600 / 8, L / 8);
-    const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(1600, L), new THREE.MeshStandardMaterial({ map: tex, color: 0xb4a682, roughness: 1 })));
+    const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(1600, L, 1, Math.round(L / 25)), new THREE.MeshStandardMaterial({ map: tex, color: 0xb4a682, roughness: 1 })));
+    const gp = ground.geometry.attributes.position; // desce com a distância
+    for (let i = 0; i < gp.count; i++) gp.setZ(i, groundY(z0 - L / 2 - gp.getY(i)));
+    ground.geometry.computeVertexNormals();
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(0, 0, z0 - L / 2);
     // faixas de distância e postes laranja ao lado de cada linha de alvos
     const lineMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0xff7a2a, roughness: 0.6 });
-    for (const d of EXTREME) {
-      const z = RANGE.fireZ - d;
-      const l = add(new THREE.Mesh(new THREE.PlaneGeometry(60, 0.6), lineMat));
+    for (const d of this.distances) {
+      const z = RANGE.fireZ - d, px = U ? 74 : 30, ps = U ? 2 : 1;
+      const l = add(new THREE.Mesh(new THREE.PlaneGeometry(px * 2, 0.6 * ps), lineMat));
       l.rotation.x = -Math.PI / 2;
-      l.position.set(0, 0.03, z);
-      for (const x of [-30, 30]) {
-        const pole = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 0.5), poleMat));
-        pole.position.set(x, 3, z);
+      l.position.set(0, groundY(z) + 0.03, z);
+      for (const x of [-px, px]) {
+        const pole = add(new THREE.Mesh(new THREE.BoxGeometry(0.5 * ps, 6 * ps, 0.5 * ps), poleMat));
+        pole.position.set(x, groundY(z) + 3 * ps, z);
       }
     }
     // morros no horizonte e moitas espalhadas (referência de profundidade)
     const hillMat = new THREE.MeshStandardMaterial({ color: 0x8c9a6a, roughness: 1, flatShading: true });
     const hillGeo = new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    for (const [x, z, sx, sy] of [[-500, -2650, 420, 120], [300, -2750, 520, 160], [0, -2900, 700, 210], [-900, -1800, 300, 90], [950, -1500, 320, 100], [-700, -900, 200, 60], [760, -700, 220, 70]]) {
+    for (const [x, z, sx, sy] of [...(U ? [[-700, -5150, 620, 190], [500, -5300, 760, 240], [0, -5500, 1100, 320], [-1000, -3300, 420, 130], [1050, -3700, 430, 140]] : [[-500, -2650, 420, 120], [300, -2750, 520, 160], [0, -2900, 700, 210]]), [-900, -1800, 300, 90], [950, -1500, 320, 100], [-700, -900, 200, 60], [760, -700, 220, 70]]) {
       const h = add(new THREE.Mesh(hillGeo, hillMat));
       h.scale.set(sx, sy, sx * 0.6);
       h.position.set(x, -2, z);
     }
     const bushGeo = new THREE.IcosahedronGeometry(1, 0);
     const bushMat = new THREE.MeshStandardMaterial({ color: 0x5e7040, roughness: 1, flatShading: true });
-    const n = 260;
+    const n = U ? 420 : 260, deep = U ? 4450 : 2300;
     const bush = add(new THREE.InstancedMesh(bushGeo, bushMat, n));
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < n; i++) {
-      const z = -260 - rnd() * 2300;
+      const z = -260 - rnd() * deep;
       let x = (rnd() - 0.5) * 500;
-      if (Math.abs(x) < 26) x += Math.sign(x || 1) * 26; // a linha de tiro fica livre
+      const clear = z < -2000 ? 76 : 26;
+      if (Math.abs(x) < clear) x += Math.sign(x || 1) * clear; // a linha de tiro fica livre
       const s = 0.8 + rnd() * 1.6 + (-z / 2300) * 1.5;
-      v.set(x, s * 0.35, z);
+      v.set(x, groundY(z) + s * 0.35, z);
       q.setFromAxisAngle(sc.set(0, 1, 0), rnd() * 6);
       m4.compose(v, q, sc.set(s * 1.3, s * 0.7, s));
       bush.setMatrixAt(i, m4);
@@ -215,8 +246,8 @@ export class Training {
     // as birutas maiores ao longo da pista (EXTREME_SOCKS) são criadas pela partida, com as demais
     // neblina mais distante e plano de corte da câmera estendido
     this.saved = { fog: g.scene.fog ? [g.scene.fog.near, g.scene.fog.far] : null, far: g.camera.far, near: g.camera.near };
-    if (g.scene.fog) { g.scene.fog.near = 900; g.scene.fog.far = 6500; }
-    g.camera.far = 4000;
+    if (g.scene.fog) { g.scene.fog.near = U ? 1600 : 900; g.scene.fog.far = U ? 11000 : 6500; }
+    g.camera.far = U ? 7500 : 4000;
     g.camera.updateProjectionMatrix();
   }
 
@@ -235,16 +266,31 @@ export class Training {
     this.render();
   }
 
-  // Tabela de tiro: quanto o projétil chega abaixo (▼) ou acima (▲) do centro, em mil, sem vento.
+  // Torres da luneta: cada clique move o ponto de impacto 0,1 mil (e: para cima; w: para a direita).
+  turn(ax, n) {
+    const def = this.game.player.weapon && this.game.player.weapon.def;
+    if (!def || def.melee || def.beam || def.rocket || this.zoneOf() !== 'range') return;
+    const D = this.dialOf(def);
+    if (ax === 'zero') D.e = D.w = 0;
+    else D[ax] = Math.round(Math.min(DIAL[ax][1], Math.max(DIAL[ax][0], D[ax] + n * CLICK)) * 10) / 10;
+    this.dial[def.id] = D;
+    this.game.audio.beep(ax === 'w' ? 2100 : 1800, 0.015, 0.1);
+    this.render();
+  }
+
+  dialOf(def) { return this.dial[def.id] || { e: 0, w: 0 }; }
+
+  // Tabela de tiro: quanto o projétil chega abaixo (▼) ou acima (▲) e à direita (▶) ou à esquerda (◀) do
+  // centro, em mil, sem vento, já com a Terra, o giro e os cliques dados nas torres.
   dope(def) {
-    const L = loadOf(def), Z = this.zeroOf(def), key = `${def.id}|${Z}`;
+    const L = loadOf(def), Z = this.zeroOf(def), D = this.dialOf(def), key = `${def.id}|${Z}|${D.e}|${D.w}`;
     if (this.dopeKey !== key) {
       this.dopeKey = key;
-      this.dopeRow = profile(L, zeroAngle(L, Z) || 0, this.distances).map((q, i) => {
+      this.dopeRow = profile(L, (zeroAngle(L, Z) || 0) + D.e / 1000, this.distances, undefined, this.earth0).map((q, i) => {
         const d = this.distances[i].toLocaleString('pt-BR');
-        if (!q || -q.y / q.d > 0.12) return `${d} m: fora de alcance`;
-        const mil = (-q.y / q.d) * 1000;
-        return `${d} m ${Math.abs(mil) < 0.05 ? '●' : `${mil > 0 ? '▼' : '▲'}${br(Math.abs(mil))}`}`;
+        if (!q || -q.y / q.d > 0.14) return `${d} m: fora de alcance`;
+        const mil = (-(q.y + curveDrop(q.d)) / q.d) * 1000, side = (q.x / q.d) * 1000 + D.w;
+        return `${d} m ${Math.abs(mil) < 0.05 ? '●' : `${mil > 0 ? '▼' : '▲'}${br(Math.abs(mil))}`}${Math.abs(side) < 0.05 ? '' : ` ${side > 0 ? '▶' : '◀'}${br(Math.abs(side))}`}`;
       }).join(' · ');
     }
     return this.dopeRow;
@@ -310,6 +356,7 @@ export class Training {
   dispose() {
     document.body.classList.remove('training');
     if (this.onKey) window.removeEventListener('keydown', this.onKey);
+    clearInterval(this.hold);
     for (const o of this.hidden) o.visible = true;
     this.hidden = [];
     for (const f of this.puffs) f.mesh.removeFromParent();
@@ -375,7 +422,10 @@ export class Training {
       const def = this.game.player && this.game.player.weapon && this.game.player.weapon.def;
       if (def && !def.melee && !def.beam && !def.rocket) {
         L.push(`Mira regulada para ${this.zeroOf(def).toLocaleString('pt-BR')} m · <button class="tr-zero" type="button">mudar (Z)</button>`);
-        L.push(`Queda em mil: ${this.dope(def)}`);
+        const D = this.dialOf(def), n = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${br(Math.abs(v))}`;
+        L.push(`Torres${document.body.classList.contains('touch') ? '' : ' (setas)'}: elevação <b>${n(D.e)}</b> · lateral <b>${n(D.w)}</b> mil <span class="tr-turn"><button type="button" data-t="e,-1" aria-label="Elevação: descer 0,1 mil">▼</button><button type="button" data-t="e,1" aria-label="Elevação: subir 0,1 mil">▲</button><button type="button" data-t="w,-1" aria-label="Lateral: 0,1 mil para a esquerda">◀</button><button type="button" data-t="w,1" aria-label="Lateral: 0,1 mil para a direita">▶</button><button type="button" data-t="zero,0">zerar</button></span>`);
+        L.push(this.showDope ? `Falta corrigir, em mil: ${this.dope(def)}` : 'Tabela de tiro escondida: leia o desvio no retículo.');
+        if (this.ultra && !document.body.classList.contains('touch')) L.push('Curvatura: o alvo de 4.000 m fica 1,26 m abaixo do seu horizonte plano.');
       }
       if (this.spot) L.push(this.spot);
       if (this.queue && !this.ended) {
@@ -392,9 +442,21 @@ export class Training {
         if (this.want) L.push(`Corte pedido: <b>${this.want === 'diag' ? 'DIAGONAL (golpe leve)' : 'HORIZONTAL (golpe pesado)'}</b> no bambu marcado`);
       } else L.push('Golpe leve: diagonal · golpe pesado (botão direito): horizontal · mire na altura do corte');
     }
-    this.hud.lines.innerHTML = L.map((x) => `<div${/^(Livre|Vento|[\d.]+ m: )/.test(x) ? ' class="tr-min"' : ''}>${x}</div>`).join('');
+    this.hud.lines.innerHTML = L.map((x) => `<div${/^(Livre|Vento|Curvatura|[\d.]+ m: )/.test(x) ? ' class="tr-min"' : ''}>${x}</div>`).join('');
     const zb = this.hud.lines.querySelector('.tr-zero');
     if (zb) zb.onclick = (e) => { e.preventDefault(); this.cycleZero(); };
+    // toque: um clique por vez; segurar repete em passos de 1 mil
+    this.hud.lines.querySelectorAll('.tr-turn button').forEach((b) => {
+      b.onpointerdown = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const [ax, n] = b.dataset.t.split(',');
+        clearInterval(this.hold);
+        const stop = () => { clearInterval(this.hold); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); };
+        window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
+        if (ax !== 'zero') this.hold = setInterval(() => this.turn(ax, n * 10), 260);
+        this.turn(ax, +n);
+      };
+    });
   }
 
   drawScope(plate, last) {
@@ -437,9 +499,9 @@ export class Training {
     trig.left++;
     if (first && !this.ended && this.zoneOf() === 'range') { this.stats.shots++; this.render(); }
     const hl = Math.hypot(d.x, d.z) || 1e-6;
-    const ray = { trig, near: null, def, back: d.z > -0.2 };
+    const ray = { trig, pass: new Map(), def, back: d.z > -0.2 };
     if (def.beam) {
-      _a.copy(o); _b.copy(o).addScaledVector(d, this.extreme ? 2600 : 260);
+      _a.copy(o); _b.copy(o).addScaledVector(d, this.ultra ? 4800 : this.extreme ? 2600 : 260);
       const c = this.collide(ray, _a, _b);
       const end = new THREE.Vector3().copy(c ? c.p : _b);
       ray.t = 0; ray.L = null;
@@ -447,13 +509,15 @@ export class Training {
       return end;
     }
     const L = loadOf(def);
-    const e = zeroAngle(L, this.zeroOf(def)) || 0;
+    const D = this.dialOf(def);
+    const e = (zeroAngle(L, this.zeroOf(def)) || 0) + D.e / 1000;
     const ce = Math.cos(e), se = Math.sin(e);
+    const sw = Math.sin(D.w / 1000), rx = -d.z / hl, rz = d.x / hl; // lateral: para a direita da linha de mira
     // vetor "para cima" da arma, perpendicular à linha de mira
     const ux = (-d.x * d.y) / hl, uy = hl, uz = (-d.z * d.y) / hl;
     const b = Object.assign(ray, {
       L, x: o.x - ux * L.sh, y: o.y - uy * L.sh, z: o.z - uz * L.sh, t: 0,
-      vx: (d.x * ce + ux * se) * L.v, vy: (d.y * ce + uy * se) * L.v, vz: (d.z * ce + uz * se) * L.v,
+      vx: (d.x * ce + ux * se + rx * sw) * L.v, vy: (d.y * ce + uy * se) * L.v, vz: (d.z * ce + uz * se + rz * sw) * L.v,
     });
     b.mesh = new THREE.Mesh(streakGeo, streakMat);
     b.mesh.visible = false;
@@ -473,10 +537,10 @@ export class Training {
         _a.set(b.x, b.y, b.z);
         let part = Math.min(CHUNK, left);
         left -= part;
-        while (part > 1e-7) { const h = Math.min(STEP, part); advance(b, b.L, w, h); part -= h; }
+        while (part > 1e-7) { const h = Math.min(STEP, part); advance(b, b.L, w, h, this.earth); part -= h; }
         _b.set(b.x, b.y, b.z);
         c = this.collide(b, _a, _b);
-        gone = b.t > 14 || b.z < -2720 || Math.abs(b.x) > 800;
+        gone = b.t > 20 || b.z < this.farZ || Math.abs(b.x) > 800;
       }
       if (c || gone) {
         this.bullets.splice(i, 1);
@@ -509,17 +573,17 @@ export class Training {
       best = h.t / len;
       out = { p: new THREE.Vector3(h.x, h.y, h.z), n: new THREE.Vector3(h.nx, h.ny, h.nz), mat: h.box ? h.box.mat : 'concrete' };
     }
-    if (B.y <= 0 && A.y > 0) {
-      const k = A.y / (A.y - B.y);
-      if (k < best) { best = k; out = { p: new THREE.Vector3(A.x + dx * k, 0, A.z + dz * k), n: new THREE.Vector3(0, 1, 0), mat: 'concrete', ground: true }; }
+    const ga = this.extreme ? groundY(A.z) : 0, gb = this.extreme ? groundY(B.z) : 0;
+    if (B.y <= gb && A.y > ga) {
+      const k = (A.y - ga) / (A.y - ga - B.y + gb);
+      if (k < best) { best = k; out = { p: new THREE.Vector3(A.x + dx * k, ga + (gb - ga) * k, A.z + dz * k), n: new THREE.Vector3(0, 1, 0), mat: 'concrete', ground: true }; }
     }
     if (dz < 0) for (const p of this.plates) {
       if (A.z < p.z || B.z >= p.z) continue;
       const k = (p.z - A.z) / dz;
       if (k >= best) continue;
       const x = A.x + dx * k, y = A.y + dy * k, ox = x - p.x, oy = y - p.cy, rr = Math.hypot(ox, oy);
-      const m = Math.abs(ox) / p.d;
-      if (!b.near || m < b.near.m) b.near = { p, dx: ox, dy: oy, m };
+      b.pass.set(p, { dx: ox, dy: oy });
       if (rr <= p.R) { best = k; out = { p: new THREE.Vector3(x, y, p.z + 0.02), plate: p, dx: ox, dy: oy, r: rr }; continue; }
       const leg = 0.04 * (1 + p.R);
       if ((Math.abs(Math.abs(ox) - p.R - 0.15) < leg && y < p.hingeY + 0.1) || (Math.abs(ox) < p.R + 0.19 && Math.abs(y - p.hingeY - 0.06) < 0.04)) {
@@ -538,7 +602,7 @@ export class Training {
       const dist = c.p.distanceTo(g.camera.position);
       if (b.def.beam) g.effects.energyImpact(c.p, c.n); else g.effects.impact(c.p, c.n, c.mat);
       if (dist < 40) g.audio.impact(c.p, c.mat);
-      else if (c.ground) this.puff(c.p, Math.min(1, 0.15 + dist / 700)); // poeira visível pela luneta
+      else if (c.ground) this.puff(c.p, this.ultra ? 2.4 : Math.min(1, 0.15 + dist / 700)); // poeira visível pela luneta
     }
     if (this.ended || this.area !== 'range') { if (c && c.plate) this.strike(b, c, v); return; }
     if (c && c.plate) {
@@ -580,27 +644,39 @@ export class Training {
     if (p.d > 40) this.after(p.d / SOUND, ring); else ring();
   }
 
-  // erro: atribuído ao alvo mais próximo na direção do tiro
+  // Desvio do tiro no plano do alvo p. Se o chão parou o projétil pouco antes, prolonga a trajetória até lá.
+  offset(b, c, p) {
+    const q = b.pass.get(p);
+    if (q || !c || !c.ground || !b.L) return q || null;
+    const left = c.p.z - p.z;
+    if (left < 0 || left > p.d * 0.03 || b.vz > -20) return null;
+    const t = left / -b.vz;
+    return { dx: c.p.x + b.vx * t - p.x, dy: c.p.y + b.vy * t - (G * t * t) / 2 - p.cy };
+  }
+
+  // erro: atribuído ao alvo por onde o tiro passou mais perto, ou ao que está na direção dele
   miss(b, c) {
-    const lim = this.extreme ? 0.006 : 0.03;
+    const lim = this.extreme ? 0.02 : 0.03;
     const o = this.game.player.pos;
     let aim = this.challenge ? this.queue[this.qi] : null;
     if (!aim && !b.back) {
-      let m = lim;
+      let m = Infinity;
       const ex = c ? c.p : _b.set(b.x || o.x, 0, b.z || o.z);
       const slope = (ex.x - o.x) / Math.max(1, o.z - ex.z);
       for (const p of this.plates) {
-        const e = b.near && b.near.p === p ? b.near.m : Math.abs(slope - (p.x - o.x) / (o.z - p.z));
+        const q = this.offset(b, c, p), side = q ? Math.abs(q.dx) / p.d : Math.abs(slope - (p.x - o.x) / (o.z - p.z));
+        if (side > lim) continue;
+        const e = q ? Math.hypot(q.dx, q.dy) / p.d : side + 0.01;
         if (e < m) { m = e; aim = p; }
       }
     }
     if (!aim) { this.spot = ''; return; }
     this.addDist(aim.d, false, 0);
-    const reach = c ? RANGE.fireZ - c.p.z : Infinity;
-    if (b.near && b.near.p === aim && Math.abs(b.near.dy) > aim.d * 0.06) {
-      this.spot = `Observador: o tiro passou muito ${b.near.dy > 0 ? 'acima' : 'abaixo'} do alvo de ${aim.d.toLocaleString('pt-BR')} m.`;
+    const reach = c ? RANGE.fireZ - c.p.z : Infinity, off = this.offset(b, c, aim);
+    if (off && Math.abs(off.dy) > aim.d * 0.06) {
+      this.spot = `Observador: o tiro passou muito ${off.dy > 0 ? 'acima' : 'abaixo'} do alvo de ${aim.d.toLocaleString('pt-BR')} m.`;
       this.pop('ERROU', '#ffb057');
-    } else if (b.near && b.near.p === aim) this.spotter(aim, b.near.dx, b.near.dy, null);
+    } else if (off) this.spotter(aim, off.dx, off.dy, null);
     else if (reach > 0 && reach < aim.d) {
       const what = c.ground ? 'tocou o chão' : 'parou num obstáculo';
       this.spot = `Observador: ${what} a ${Math.round(reach).toLocaleString('pt-BR')} m, antes do alvo de ${aim.d.toLocaleString('pt-BR')} m.`;
@@ -745,7 +821,7 @@ export class Training {
     this.fly(dt);
     // pela luneta a arma some: afastar o plano próximo dá precisão de profundidade aos quilômetros da pista
     if (this.extreme) {
-      const near = g.scopeT > 0.7 ? 2 : this.saved.near;
+      const near = g.scopeT > 0.7 ? (this.ultra ? 6 : 2) : this.saved.near;
       if (g.camera.near !== near) { g.camera.near = near; g.camera.updateProjectionMatrix(); }
     }
     // alvos balançam e voltam
@@ -802,11 +878,11 @@ export class Training {
   }
 
   challengeScore() {
-    // pontos do anel multiplicados pela distância (25 m vale 1×, 200 m vale 8×; na pista extrema, 500 m vale 2× e 2.000 m vale 8×)
+    // pontos do anel multiplicados pela distância (25 m vale 1×, 200 m vale 8×; na pista extrema, 500 m vale 2× e 2.000 m vale 8×; na ultra, 2.500 m vale 5× e 4.000 m vale 8×)
     return this.queue.reduce((a, p) => a + (p.result || 0) * (p.d / this.unit()), 0);
   }
 
-  unit() { return this.extreme ? 250 : 25; }
+  unit() { return this.ultra ? 500 : this.extreme ? 250 : 25; }
 
   results() {
     const g = this.game;
@@ -816,9 +892,9 @@ export class Training {
     if (this.area === 'range') {
       const ladder = this.queue || [];
       for (const t of ladder) { const pts = (t.result || 0) * (t.d / this.unit()); lines.push([`Alvo a ${t.d.toLocaleString('pt-BR')} m (${t.x < 0 ? 'esquerda' : 'direita'})`, t.result ? `${t.result} no anel` : 'errou', pts]); score += pts; }
-      title = this.extreme ? `Pista extrema · desafio de ${ladder.length} tiros` : 'Estande · desafio de 10 tiros';
-      stars = this.extreme ? (score >= 220 ? 3 : score >= 120 ? 2 : score > 0 ? 1 : 0) : (score >= 380 ? 3 : score >= 230 ? 2 : score > 0 ? 1 : 0);
-      key = `range-${this.extreme ? 'extreme-' : ''}real`;
+      title = this.extreme ? `Pista ${this.ultra ? 'ultra' : 'extrema'} · desafio de ${ladder.length} tiros` : 'Estande · desafio de 10 tiros';
+      stars = this.ultra ? (score >= 340 ? 3 : score >= 170 ? 2 : score > 0 ? 1 : 0) : this.extreme ? (score >= 220 ? 3 : score >= 120 ? 2 : score > 0 ? 1 : 0) : (score >= 380 ? 3 : score >= 230 ? 2 : score > 0 ? 1 : 0);
+      key = `range-${this.ultra ? 'ultra-' : this.extreme ? 'extreme-' : ''}real`;
     } else {
       const k = this.cuts;
       lines.push(['Cortes no bambu marcado, tipo certo', k.good, k.good * 100]);

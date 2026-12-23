@@ -1,6 +1,7 @@
 // Navegação entre telas, opções de partida, seleção de armas e configurações.
 import { settings, saveSettings, resetSettings } from './settings.js';
-import { OPTICS, MUZZLES, SLOTS, cleanFit, fitted, fitOf } from './acessorios.js';
+import { Guia } from './guia.js';
+import { OPTICS, MUZZLES, COLORS, SLOTS, cleanFit, fitted, fitOf } from './acessorios.js';
 import { WEAPONS, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS, MODE_INFO, weaponStats, TEAMS, storyKit } from './config.js';
 import { EMBEDDED, BLOCKED_MSG } from './net.js';
 import { MAPS, MAP_IDS } from './map.js';
@@ -40,6 +41,7 @@ export class Menu {
     this.initInstall();
     this.initSettings();
     this.buildLoadout();
+    this.guide = new Guia(this);
   }
 
   show(id, push = true) {
@@ -80,6 +82,9 @@ export class Menu {
       case 'campaign': this.showFinal(null); break;
       case 'final-report': this.reset('screen-end'); break;
       case 'training': if (app.state === 'ended') app.quitToMenu(); this.openTraining(); break;
+      case 'miras': this.guide.open(); break;
+      case 'miras-treino': { const id = this.trainOpt.rifle; this.guide.openFor(id, (settings.loadout.fit || {})[id]); break; }
+      case 'miras-treinar': this.guide.train(); break;
       case 'train-range': this.startTraining('range'); break;
       case 'train-dojo': this.startTraining('dojo'); break;
       case 'coop': this.openCoop(); break;
@@ -240,11 +245,11 @@ export class Menu {
     const s = SLOTS[id], root = box.querySelector('.fits');
     if (!s) { root.remove(); return; }
     const cur = cleanFit(id, this.loFit[id]), base = WEAPONS[id];
-    for (const [k, title, table, list, orig] of [['o', 'Mira', OPTICS, s.o, base.optic], ['m', 'Boca do cano', MUZZLES, s.m, base.suppressed ? 'Supressor original' : 'Original']]) {
+    for (const [k, title, table, list, orig] of [['o', 'Mira', OPTICS, s.o, base.optic], ['m', 'Boca do cano', MUZZLES, s.m, base.suppressed ? 'Supressor original' : 'Original'], ['c', 'Pintura', COLORS, s.c || [], '']]) {
       if (!list.length) continue;
       const h = document.createElement('h5'), row = document.createElement('div'), info = document.createElement('p');
       h.textContent = title; row.className = 'chips'; info.className = 'fit-info';
-      info.textContent = cur[k] ? table[cur[k]].info : k === 'o' ? `Original: ${orig}.` : 'Sem acessório.';
+      info.textContent = cur[k] ? table[cur[k]].info : k === 'o' ? `Original: ${orig}.` : k === 'c' ? 'Pintura própria da arma.' : 'Sem acessório.';
       for (const x of ['', ...list]) {
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.fit = `${k}:${x}`;
@@ -307,7 +312,7 @@ export class Menu {
       ['Cadência', `${def.rpm} dpm`],
       [def.spin ? 'Cinta' : def.rocket ? 'Foguetes' : 'Pente', `${def.mag} / ${def.reserve}`],
       ['Recarga', `${def.reload.toFixed(1)} s`],
-      ['Ação', def.rocket ? 'Foguete com explosão em área' : def.spin ? 'Rotativa (gira antes de disparar)' : def.beam ? 'Feixe perfurante' : def.auto ? 'Automático' : def.action === 'bolt' ? 'Ferrolho' : def.pellets > 1 ? 'Bombeamento' : 'Semiautomático'],
+      ['Ação', def.rocket ? 'Foguete com explosão em área' : def.spin ? 'Rotativa (gira antes de disparar)' : def.beam ? 'Feixe perfurante' : def.auto ? 'Automático' : def.action === 'bolt' ? 'Ferrolho' : def.action === 'single' ? 'Tiro único, com ferrolho' : def.pellets > 1 ? 'Bombeamento' : 'Semiautomático'],
       ...(def.heavy ? [['Onde usar', def.id === 'm134' ? 'Modo história e treino; nas partidas, quem achar a foto do professor' : 'Modo história e treino; nas partidas, quem achar a caixa de armamento']] : []),
       ...(def.zoom ? [['Ampliações', def.zoom.map((f, i) => `${String(Math.round(800 / f) / 10).replace('.', ',')}×${def.zoomModes ? ` ${def.zoomModes[i] === 'termica' ? 'térmica' : 'noturna'}` : ''}`).join(' · ')]] : []),
       ['Mobilidade', `${Math.round(def.speed * 100)}%`],
@@ -737,17 +742,25 @@ export class Menu {
   }
 
   // ---------- centro de treinamento ----------
+  trainOptions() {
+    if (!this.trainOpt) this.trainOpt = { rangeVariant: 'free', weapon: 'katana', dojoVariant: 'free', wind: 'none', lane: 'standard', rifle: 'longinus', heading: 'leste', dope: 'show' };
+  }
+
   openTraining() {
-    if (!this.trainOpt) this.trainOpt = { rangeVariant: 'free', weapon: 'katana', dojoVariant: 'free', wind: 'none', lane: 'standard', rifle: 'longinus' };
+    this.trainOptions();
     const o = this.trainOpt;
     const best = trainingBest();
-    for (const [id, key] of [['tr-lane', 'lane'], ['tr-rifle', 'rifle'], ['tr-wind', 'wind'], ['tr-rvar', 'rangeVariant'], ['tr-weapon', 'weapon'], ['tr-dvar', 'dojoVariant']]) {
+    // arma vinda do guia das lunetas que não está entre os rifles do estande
+    const rb = $('tr-rifle');
+    rb.querySelectorAll('[data-extra]').forEach((b) => { if (b.dataset.v !== o.rifle) b.remove(); });
+    if (!rb.querySelector(`[data-v="${o.rifle}"]`)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = o.rifle; b.dataset.extra = '1'; b.textContent = WEAPONS[o.rifle].name; rb.appendChild(b); }
+    for (const [id, key] of [['tr-lane', 'lane'], ['tr-rifle', 'rifle'], ['tr-wind', 'wind'], ['tr-head', 'heading'], ['tr-dope', 'dope'], ['tr-rvar', 'rangeVariant'], ['tr-weapon', 'weapon'], ['tr-dvar', 'dojoVariant']]) {
       $(id).querySelectorAll('button').forEach((b) => {
         b.classList.toggle('active', b.dataset.v === o[key]);
         b.onclick = () => { o[key] = b.dataset.v; this.openTraining(); };
       });
     }
-    $('tr-range-best').textContent = o.lane === 'extreme'
+    $('tr-range-best').textContent = o.lane === 'ultra' ? `Recorde da pista ultra: ${best['range-ultra-real'] || 0} pontos` : o.lane === 'extreme'
       ? `Recorde da pista extrema: ${best['range-extreme-real'] || 0} pontos`
       : `Recorde do desafio: ${best['range-real'] || 0} pontos`;
     this.trainOptics(o.rifle);
@@ -769,6 +782,16 @@ export class Menu {
       b.onclick = () => { fits[id] = { ...cur, o: x }; saveSettings(); this.openTraining(); };
       box.appendChild(b);
     }
+    const cs = SLOTS[id].c || [], cor = $('tr-color');
+    $('tr-color-row').classList.toggle('hidden', !cs.length);
+    cor.innerHTML = '';
+    for (const x of cs.length ? ['', ...cs] : []) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = x ? COLORS[x].name : 'Original';
+      b.classList.toggle('active', cur.c === x);
+      b.onclick = () => { fits[id] = { ...cur, c: x }; saveSettings(); this.openTraining(); };
+      cor.appendChild(b);
+    }
   }
 
   startTraining(area) {
@@ -776,7 +799,7 @@ export class Menu {
     this.app.startMatch({
       mode: 'range', map: 'estande', area, bots: 0, timeLimit: 0, scoreLimit: 0, rounds: 0, botsShoot: false, difficulty: 'soldado',
       variant: area === 'range' ? o.rangeVariant : o.dojoVariant, weapon: o.weapon, wind: area === 'range' ? o.wind : 'weak',
-      lane: o.lane, rifle: o.rifle,
+      lane: o.lane, rifle: o.rifle, heading: o.heading, dope: o.dope,
     });
   }
 

@@ -5,6 +5,7 @@
 // malhas; só o que se move (carregador, ferrolho, bomba, coronha) fica separado.
 // Convenção dos perfis: u = para a frente (o cano aponta para u positivo), y = para cima,
 // origem no topo do punho. No mundo, "para a frente" é o eixo -Z.
+import { paint } from './pinturas.js';
 import * as THREE from 'three';
 import { mulberry32 } from './utils.js';
 import { buildRifle, RIFLE_TYPES } from './rifles.js';
@@ -159,6 +160,7 @@ function mat(kind, color = 0xffffff, extra = {}) {
     const dielectric = kind === 'polymer' || kind === 'rubber' || kind === 'wood' || kind === 'ito' || kind === 'glow';
     m.envMapIntensity = extra.env ?? (kind === 'glass' ? 1.8 : dielectric ? 0.3 : 1.0);
   }
+  m.userData = { kind, color };
   matCache.set(key, m);
   return m;
 }
@@ -733,6 +735,7 @@ export function buildGun(def, light = false) {
     }
   }
   k.build(g);
+  if (md.paint) paint(g, md.paint, md.body);
   if (md.type !== 'gauntlet') g.add(out.muzzle);
   return out;
 }

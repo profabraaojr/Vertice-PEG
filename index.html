@@ -98,6 +98,7 @@
           <button class="btn big" data-action="coop">Multijogador</button>
           <button class="btn big" data-action="quick-training">Treinamento rápido</button>
           <button class="btn big" data-action="training" id="btn-training">Centro de treinamento</button>
+          <button class="btn big" data-action="miras">Guia das lunetas</button>
           <button class="btn big" data-action="profile">Perfil</button>
           <button class="btn big" data-action="ranking">Ranking</button>
           <button class="btn big" data-action="loadout">Arsenal</button>
@@ -151,15 +152,20 @@
           <div class="train-card">
             <h3>Estande de longa distância</h3>
             <p>Alvos de aço com anéis de 1 a 10 pontos. O painel de observação mostra onde cada tiro acertou. O som do aço chega com atraso nas distâncias longas.</p>
-            <label class="opt"><span>Pista</span><div class="seg" id="tr-lane"><button data-v="standard">Padrão (25 a 200 m)</button><button data-v="extreme">Extrema (500 a 2.000 m)</button></div></label>
-            <p class="muted small">Na pista extrema o projétil leva segundos para chegar: o acerto, ou a poeira do erro, aparece depois do tempo de voo, e o observador informa o desvio em metros e em miliradianos.</p>
-            <label class="opt"><span>Rifle</span><div class="seg seg-wrap" id="tr-rifle"><button data-v="longinus">Longinus</button><button data-v="m82">Ferrão .50</button><button data-v="svd">Estepe-63</button><button data-v="spectre">Espectro .338</button><button data-v="lr50">Horizonte .50</button></div></label>
+            <label class="opt"><span>Pista</span><div class="seg" id="tr-lane"><button data-v="standard">Padrão (25 a 200 m)</button><button data-v="extreme">Extrema (500 a 2.000 m)</button><button data-v="ultra">Ultra (2.500 a 4.000 m)</button></div></label>
+            <p class="muted small">Nas pistas extrema e ultra o projétil leva segundos para chegar: o acerto, ou a poeira do erro, aparece depois do tempo de voo, e o observador informa o desvio em metros e em miliradianos. Na ultra, o terreno acompanha a curvatura da Terra; prefira os rifles de 14,5 mm ou o Horizonte .50.</p>
+            <label class="opt"><span>Rifle</span><div class="seg seg-wrap" id="tr-rifle"><button data-v="longinus">Longinus</button><button data-v="m82">Ferrão .50</button><button data-v="svd">Estepe-63</button><button data-v="spectre">Espectro .338</button><button data-v="lr50">Horizonte .50</button><button data-v="cometa">Cometa 14,5</button><button data-v="pipoca">Pipoca 14,5</button><button data-v="jujuba">Jujuba 12,7</button><button data-v="pirueta">Pirueta 12,7</button></div></label>
+            <label class="opt" id="tr-color-row"><span>Pintura</span><div class="seg seg-wrap" id="tr-color"></div></label>
             <label class="opt"><span>Luneta</span><div class="seg seg-wrap" id="tr-optic"></div></label>
             <p class="muted small" id="tr-rifle-info"></p>
-            <p class="muted small">Todo tiro tem física completa: tempo de voo, gravidade, resistência do ar e vento. O painel mostra a queda em mil para cada distância: segure a marca correspondente do retículo sobre o alvo ou mude a regulagem da mira (tecla Z ou o botão no painel).</p>
+            <button class="btn" type="button" data-action="miras-treino">Como usar esta luneta</button>
+            <p class="muted small">Todo tiro tem física completa: tempo de voo, gravidade, resistência do ar, vento, giro do projétil, rotação e curvatura da Terra. Corrija pelo retículo, pela regulagem da mira (tecla Z) ou pelas torres: setas do teclado ou botões do painel, 0,1 mil por clique (com Shift, 1 mil).</p>
             <label class="opt"><span>Vento</span><div class="seg seg-wrap" id="tr-wind"><button data-v="none">Sem vento</button><button data-v="weak">Fraco lateral</button><button data-v="moderate">Moderado lateral</button><button data-v="strong">Forte lateral</button><button data-v="head">Frontal</button><button data-v="tail">Traseiro</button><button data-v="variable">Variável</button></div></label>
             <p class="muted small">O vento desvia o projétil conforme a distância: quase nada a 25 m, alguns centímetros a 200 m, metros a partir de 1.000 m. As birutas ao longo da raia mostram a direção e a intensidade; compense com os pontos do retículo da luneta.</p>
-            <label class="opt"><span>Modo</span><div class="seg" id="tr-rvar"><button data-v="free">Livre</button><button data-v="challenge">Desafio: 10 tiros</button></div></label>
+            <label class="opt"><span>Rumo do tiro</span><div class="seg" id="tr-head"><button data-v="norte">Norte</button><button data-v="leste">Leste</button><button data-v="sul">Sul</button><button data-v="oeste">Oeste</button></div></label>
+            <p class="muted small">Pela rotação da Terra, a leste o tiro chega um pouco mais alto e a oeste, mais baixo: cerca de 0,6 mil a 4.000 m. O estande fica a 20° de latitude sul.</p>
+            <label class="opt"><span>Tabela de tiro</span><div class="seg" id="tr-dope"><button data-v="show">Mostrar</button><button data-v="hide">Esconder (treino)</button></div></label>
+            <label class="opt"><span>Modo</span><div class="seg" id="tr-rvar"><button data-v="free">Livre</button><button data-v="challenge">Desafio: um tiro por alvo</button></div></label>
             <p class="muted small" id="tr-range-best"></p>
             <button class="btn primary" data-action="train-range">Ir para o estande</button>
           </div>
@@ -174,6 +180,21 @@
           </div>
         </div>
         <footer class="panel-foot"><button class="btn" data-action="back">Voltar</button></footer>
+      </div>
+    </section>
+
+    <!-- guia das lunetas -->
+    <section class="screen" id="screen-miras">
+      <div class="panel wide">
+        <header class="panel-head"><h2>Guia das lunetas</h2><p>Escolha uma luneta para ver o que cada marca significa e como usá-la no estande. 1 mil (miliradiano) equivale a 1 m a 1.000 m, ou 10 cm a 100 m.</p></header>
+        <div class="fits gm-pick"><h5>Lunetas do arsenal</h5><div class="chips" id="gm-list"></div><h5>Originais dos rifles</h5><div class="chips" id="gm-orig"></div></div>
+        <h3 class="gm-title" id="gm-name"></h3><p class="muted small" id="gm-type"></p>
+        <div class="gm-grid"><canvas id="gm-canvas" role="img" aria-label="Retículo com as marcas identificadas por letras; a tabela explica cada uma"></canvas><table class="gm-table" id="gm-table"></table></div>
+        <h3 class="gm-title">Como usar</h3><ol class="gm-steps" id="gm-steps"></ol>
+        <h3 class="gm-title">Exemplo calculado</h3><p class="muted small">Tiro para leste, com a física do estande. O desenho mostra onde o alvo deve ficar no retículo. São valores do jogo, não de tiro real.</p>
+        <div class="gm-grid"><canvas id="gm-ex" role="img" aria-label="Posição do alvo no retículo para acertar o tiro do exemplo"></canvas>
+          <div class="fits"><h5>Rifle</h5><div class="chips" id="gm-rifle"></div><h5>Distância</h5><div class="chips" id="gm-dist"></div><h5>Vento</h5><div class="chips" id="gm-wind"></div><h5>Correção</h5><div class="chips" id="gm-how"></div><p class="gm-res" id="gm-res" aria-live="polite"></p></div></div>
+        <footer class="panel-foot"><button class="btn" data-action="back">Voltar</button><button class="btn primary" data-action="miras-treinar">Treinar com esta luneta</button></footer>
       </div>
     </section>
 
@@ -463,6 +484,7 @@
           <tr><td>Botão esquerdo</td><td>Disparar</td></tr>
           <tr><td>Botão direito</td><td>Mira de precisão · luneta (2 níveis no rifle de precisão)</td></tr>
           <tr><td><kbd>R</kbd></td><td>Recarregar</td></tr>
+          <tr><td><kbd>Z</kbd> · <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> · <kbd>Backspace</kbd></td><td>No estande: distância de regulagem · torres da luneta, 0,1 mil por toque (com Shift, 1 mil) · zerar as torres</td></tr>
           <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · <kbd>Q</kbd> · roda</td><td>Principal / secundária / espada / última arma</td></tr>
           <tr><td>Com a espada</td><td>Botão esquerdo corta · direito desfere golpe pesado · pelas costas causa o dobro</td></tr>
           <tr><td><kbd>F</kbd></td><td>Inspecionar a arma</td></tr>

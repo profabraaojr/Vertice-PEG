@@ -13,11 +13,12 @@ const HIP = {
   ar: [0.11, -0.17, -0.35], ar2: [0.11, -0.175, -0.35], sniper: [0.11, -0.18, -0.35], shotgun: [0.11, -0.17, -0.35],
   katana: [0.17, -0.17, -0.44], nodachi: [0.18, -0.19, -0.46], gauntlet: [0, 0, 0],
   m82: [0.115, -0.19, -0.36], svd: [0.11, -0.175, -0.35], spectre: [0.11, -0.18, -0.35], lr50: [0.115, -0.195, -0.37],
+  cometa: [0.12, -0.2, -0.38], pipoca: [0.12, -0.205, -0.38], jujuba: [0.115, -0.19, -0.37], pirueta: [0.115, -0.195, -0.37],
   bullpup: [0.11, -0.17, -0.36], knife: [0.17, -0.17, -0.44], minigun: [0.12, -0.2, -0.36], launcher: [0.13, -0.16, -0.3],
 };
 // inclinação lateral de repouso (fora da mira). A direção do cano não entra aqui: ela é
 // calculada para cada arma de modo que a linha do cano cruze o centro da mira (ver aimAt).
-const HIP_ROLL = { pistol: -0.05, revolver: -0.05, smg: -0.16, ar: -0.18, ar2: -0.18, sniper: -0.16, shotgun: -0.18, m82: -0.12, svd: -0.16, spectre: -0.15, lr50: -0.11, minigun: -0.08, launcher: -0.06 };
+const HIP_ROLL = { pistol: -0.05, revolver: -0.05, smg: -0.16, ar: -0.18, ar2: -0.18, sniper: -0.16, shotgun: -0.18, m82: -0.12, svd: -0.16, spectre: -0.15, lr50: -0.11, cometa: -0.1, pipoca: -0.1, jujuba: -0.12, pirueta: -0.12, minigun: -0.08, launcher: -0.06 };
 // Pegada nova (luvas do Blender e braços que dobram): arma grande no canto de baixo, em diagonal,
 // com a parte de trás cortada pela borda. l = tela deitada, p = tela em pé.
 const rig = (l, la, p, pa, roll = -0.05, lf = 58, pf = 76) => ({ l: { hip: l, ads: la, fov: lf }, p: { hip: p, ads: pa, fov: pf }, roll });
@@ -30,6 +31,10 @@ const RIG = {
   svd: rig([0.145, -0.165, -0.17], -0.52, [0.08, -0.175, -0.22], -0.56),
   spectre: rig([0.145, -0.175, -0.18], -0.52, [0.075, -0.18, -0.23], -0.56),
   lr50: rig([0.155, -0.2, -0.2], -0.58, [0.085, -0.205, -0.26], -0.62),
+  cometa: rig([0.165, -0.21, -0.24], -0.58, [0.09, -0.215, -0.3], -0.62),
+  pipoca: rig([0.17, -0.225, -0.26], -0.58, [0.095, -0.23, -0.32], -0.62),
+  jujuba: rig([0.15, -0.19, -0.24], -0.54, [0.08, -0.195, -0.3], -0.58),
+  pirueta: rig([0.155, -0.2, -0.22], -0.58, [0.085, -0.205, -0.28], -0.62),
   shotgun: rig([0.135, -0.135, -0.15], -0.5, [0.07, -0.145, -0.2], -0.54),
   minigun: rig([0.17, -0.12, -0.24], -0.24, [0.12, -0.14, -0.3], -0.3, 0),
   launcher: rig([0.15, -0.16, -0.14], -0.42, [0.085, -0.17, -0.18], -0.46, -0.03),
@@ -180,6 +185,7 @@ const GRIPS = {
     const hg = sdBox([0, 0.053, -0.46], [0.04, 0.034, 0.24], 0.01);
     return [{ pose: triggerPose(g, recv) }, { mirror: true, pose: supportPose(hg, 0.05, -0.29) }];
   },
+  cometa() { return GRIPS.lr50(); }, pipoca() { return GRIPS.lr50(); }, jujuba() { return GRIPS.m82(); }, pirueta() { return GRIPS.lr50(); },
   // armas pesadas (ver js/heavy.js): punho traseiro e barra de apoio sob os canos; bazuca com a
   // mão de apoio no punho dianteiro, sob o tubo
   minigun() {
@@ -565,7 +571,7 @@ export class ViewModel {
       gun.slide.position.z = Math.max(open, this.slideKick * 0.034);
     }
     // semiautomáticos: a manopla de manejo recua com o ferrolho a cada disparo
-    if (this.def.action === 'semi' && gun.slide) gun.slide.position.z = this.slideKick * (type === 'm82' ? 0.09 : 0.06);
+    if (this.def.action === 'semi' && gun.slide) gun.slide.position.z = this.slideKick * (type === 'm82' || type === 'pirueta' ? 0.09 : 0.06);
     // minigun: o feixe de canos gira conforme a rotação do mecanismo (s.spin de 0 a 1)
     if (gun.spinner) { this.spinA = (this.spinA || 0) + (s.spin || 0) * dt * 55; gun.spinner.rotation.z = this.spinA; }
     if (gun.grenade) gun.grenade.visible = s.gl === undefined || s.gl > 0;
@@ -574,7 +580,7 @@ export class ViewModel {
     // ciclo de bombeamento / ferrolho do rifle de precisão
     const c = this.cycleT < 1 ? Math.sin(this.cycleT * Math.PI) : 0;
     if (gun.pump && !arms) gun.pump.position.z = c * 0.085;
-    if (!arms && this.def.action === 'bolt' && gun.slide) gun.slide.position.z = c * (type === 'lr50' ? 0.11 : 0.075);
+    if (!arms && this.def.action === 'bolt' && gun.slide) gun.slide.position.z = c * (type === 'lr50' || type === 'cometa' ? 0.11 : 0.075);
     if (c > 0 && !R?.bolt) { rz += 0.12 * c * (1 - a); rx += 0.06 * c; }
 
     // inspeção

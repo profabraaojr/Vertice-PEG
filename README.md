@@ -131,7 +131,7 @@ Falhas comuns: o agente ser abatido.
 
 ## Rifles de precisão
 
-Cinco rifles de precisão, todos com luneta, retículo próprio, sons, recuo e animações independentes, e integrados ao vento e à balística. Os nomes indicam a inspiração sem reproduzir marcas.
+Nove rifles de precisão, todos com luneta, retículo próprio, sons, recuo e animações independentes, e integrados ao vento e à balística. Os nomes indicam a inspiração sem reproduzir marcas.
 
 | Rifle | Ação | Calibre | Luneta e retículo | Distância prevista |
 |---|---|---|---|---|
@@ -140,14 +140,21 @@ Cinco rifles de precisão, todos com luneta, retículo próprio, sons, recuo e a
 | Estepe-63 | semiautomática | 7,62 × 54 mm R | 4–15×, montada à esquerda, com chevrons, escala de deriva e curva de distância | 50 a 600 m |
 | Espectro .338 LM | ferrolho | .338 Lapua Magnum | tática 4–20×, retículo em árvore (mrad); chassi moderno e supressor | 100 a 1.200 m |
 | Horizonte .50 LR | ferrolho | .50 BMG | 6–50× em três ampliações, retículo em árvore no primeiro plano focal | 1.000 a 2.000 m |
+| Cometa 14,5 | ferrolho, 5 tiros | 14,5 × 114 mm | 6–24×, retículo em malha no primeiro plano focal | 1.000 a 4.000 m |
+| Pipoca 14,5 | tiro único | 14,5 × 114 mm | 7–35×, retículo em árvore no primeiro plano focal | 1.000 a 4.000 m |
+| Jujuba 12,7 | ferrolho, 5 tiros (bullpup) | 12,7 × 108 mm | 4–16×, mil-dot | 300 a 2.000 m |
+| Pirueta 12,7 | semiautomática, 5 tiros | 12,7 × 108 mm | 4–20×, retículo em árvore | 300 a 1.800 m |
+
+**Pinturas.** Os nove rifles de luneta têm cores e estampas próprias. No arsenal ou na tela do estande dá para trocar entre Arara, Chiclete, Galáxia, Melancia, Onça, Raio, Festa, Mar, Pipa e Clássica (sóbria). As pinturas são desenhadas pelo código (js/pinturas.js).
 
 Todos os rifles têm nomes e desenhos fictícios, sem vínculo com fabricantes: o Ferrão .50 é um semiautomático pesado de grande calibre, o Estepe-63 um semiautomático leve de luneta lateral, o Espectro um ferrolho de chassi moderno e o Horizonte um projeto para distâncias extremas. O Ferrão e o Horizonte atravessam dois alvos. O Ferrão recua com a culatra e o Estepe com o ferrolho a cada tiro; o Espectro e o Horizonte exigem o ciclo do ferrolho (o do Horizonte é mais lento). O Espectro é suprimido: o disparo é um estalo abafado. A ficha de cada arma no arsenal mostra categoria, calibre, luneta, distância prevista, ação, ampliações e barras de dano, cadência, precisão, alcance, mobilidade, estabilidade e controle de recuo.
 
-No retículo de primeiro plano focal (Horizonte), o desenho cresce com a ampliação e cada marca vale sempre 1 mil. Nos de segundo plano focal (os demais), o retículo tem tamanho fixo e está calibrado na ampliação máxima.
+No retículo de primeiro plano focal (Horizonte, Cometa e Pipoca), o desenho cresce com a ampliação e cada marca vale sempre 1 mil. Nos de segundo plano focal (os demais), o retículo tem tamanho fixo e está calibrado na ampliação máxima.
 
 **Lunetas de longo alcance** (fuzis e rifles de precisão, no arsenal ou na tela do estande), com nomes e desenhos fictícios:
 - **Águia 4,5–27×50 FFP:** retículo em árvore iluminado em vermelho: régua horizontal de ±10,5 mil, haste até 34 mil, réguas de deriva nas linhas pares e pontos nas ímpares.
 - **Boreal 5–25×56 FFP:** marcas de 0,2 mil, centro aberto com ponto e grade de pontos para vento.
+- **Lince 6–24×50 FFP:** retículo em malha, com escala de 0,1 mil, marcas de 0,2 mil e pontos de queda e vento.
 - **Cume 3–12×50:** três postes grossos e ponto central aceso (segundo plano focal, calibrada em 12×).
 
 A ampliação mostrada na ocular é a real em relação à visão normal do jogo.
@@ -176,8 +183,11 @@ No menu principal, **Centro de treinamento** leva a um complexo com duas áreas 
 - **Pista padrão:** alvos de aço com anéis de 1 a 10 pontos a 25, 50, 100, 150 e 200 m. Ao serem atingidos, balançam, e o "tim" do aço chega com atraso nas distâncias longas (velocidade do som).
 - Painel de observação: mostra a face do alvo com os últimos impactos e diz a distância do centro (por exemplo, "6 cm abaixo, 4 cm à direita").
 - **Pista extrema:** a barreira do fundo some e o terreno se abre até o horizonte; os alvos ficam a 500, 1.000, 1.500 e 2.000 m (diâmetros de 2 a 5,2 m), em ângulos diferentes para que nenhum encubra outro. O projétil leva segundos para chegar (cerca de 1,4 s a 1.000 m e 3,5 s a 2.000 m com o Horizonte .50): o acerto, ou a nuvem de poeira do erro, aparece depois do tempo de voo. Um observador informa o desvio em metros e em miliradianos, a unidade do retículo em árvore, para o ajuste do disparo seguinte. Birutas maiores ao longo da pista continuam legíveis pela luneta.
-- **Rifle:** Longinus, Ferrão .50, Estepe-63, Espectro .338 ou Horizonte .50; o menu mostra calibre, luneta e distância prevista de cada um.
-- **Física em todo disparo** (js/balistica.js): cada tiro é um projétil em voo, calculado em passos de 2 ms com gravidade, arrasto do ar (tabelas padrão G1 e G7, coeficiente balístico, velocidade e massa típicos de cada calibre), vento e altura da mira sobre o cano. O acerto acontece onde e quando a trajetória encontra a placa, o poste, o muro ou o chão. Não entram na conta a rotação do projétil nem a da Terra. A mira vem regulada na distância padrão de cada arma (Longinus 100 m, Espectro 200 m, Ferrão e Estepe 300 m, Horizonte 1.000 m, pistolas 25 m); a tecla Z ou o botão no painel muda a regulagem. O painel traz a **tabela de tiro**: quantos mil o projétil chega abaixo (▼) ou acima (▲) do centro em cada distância, sem vento.
+- **Pista ultra:** alvos a 2.500, 3.000, 3.500 e 4.000 m, com o terreno acompanhando a curvatura da Terra.
+- **Torres da luneta:** setas do teclado ou botões do painel, 0,1 mil por clique (com Shift, 1 mil); Backspace zera. A tabela de tiro pode ser escondida para treinar.
+- **Guia das lunetas:** no menu principal, explica cada retículo letra por letra e calcula um tiro de exemplo.
+- **Rifle:** Longinus, Ferrão .50, Estepe-63, Espectro .338, Horizonte .50, Cometa, Pipoca, Jujuba ou Pirueta; o menu mostra calibre, luneta e distância prevista de cada um.
+- **Física em todo disparo** (js/balistica.js): cada tiro é um projétil em voo, calculado em passos de 2 ms com gravidade, arrasto do ar (tabelas padrão G1 e G7, coeficiente balístico, velocidade e massa típicos de cada calibre), vento e altura da mira sobre o cano. O acerto acontece onde e quando a trajetória encontra a placa, o poste, o muro ou o chão. Entram também o giro do projétil, a rotação e a curvatura da Terra, em valores aproximados de jogo. O estande fica a 20° de latitude sul e o rumo da pista é escolhido no menu. A mira vem regulada na distância padrão de cada arma (Longinus 100 m, Espectro 200 m, Ferrão e Estepe 300 m, Horizonte 1.000 m, pistolas 25 m); a tecla Z ou o botão no painel muda a regulagem. O painel traz a **tabela de tiro**: quantos mil o projétil chega abaixo (▼) ou acima (▲) do centro em cada distância, sem vento.
 - **Luneta:** escolha ali mesmo a do rifle, a mesma do arsenal.
 - **Vento** (cenários de treino): sem vento, fraco, moderado ou forte lateral, frontal, traseiro ou variável. Com o Longinus, 5 m/s de vento lateral deslocam o impacto cerca de 7 cm a 200 m e 2,2 m a 1.000 m.
 - **Livre** ou **Desafio**: dois alvos por distância, da mais curta à mais longa, um disparo cada; os pontos do anel valem mais quanto maior a distância (na pista padrão, 25 m vale 1× e 200 m vale 8×; na extrema, 500 m vale 2× e 2.000 m vale 8×).
@@ -376,6 +386,8 @@ js/controleditor.js editor "Personalizar controles"
 js/story.js         modo história: campanha, motor de missões, rendição, prisão, reféns e relatório
 js/hands.js         mãos enluvadas articuladas da visão em primeira pessoa (falanges, articulações, tecido)
 js/training.js      centro de treinamento: estande de longa distância e dojô de bambus
+js/pinturas.js      cores e estampas dos rifles de luneta
+js/guia.js          guia das lunetas
 js/scope.js         luneta: ocular, retículos (mil-dot, chevrons, árvore; segundo ou primeiro plano focal) e transição
 js/balistica.js     física do projétil no estande: gravidade, arrasto (G1/G7), vento, regulagem e tabela de tiro
 js/wind.js          vento dinâmico, desvio balístico, birutas e indicador

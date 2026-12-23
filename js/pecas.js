@@ -18,6 +18,10 @@ export const MOUNT = {
   svd: { y: 0.079, u: 0.02, front: 0.12, tip: 0.79, r: 0.0135, ls: [0.032, 0.03, 0.34] },
   spectre: { y: 0.086, u: 0.05, front: 0.53, ls: [0, 0.098, 0.5] },
   lr50: { y: 0.095, u: 0.06, front: 0.66, tip: 1.22, r: 0.024, ls: [0, 0.107, 0.62] },
+  cometa: { y: 0.129, u: 0.12, front: 0.33, ls: [0, 0.141, 0.34] },
+  pipoca: { y: 0.15, u: 0.05, front: 0.13, ls: [0.042, 0.08, 0.09] },
+  jujuba: { y: 0.112, u: 0.03, front: 0.14, tip: 0.845, r: 0.022, ls: [0.034, 0.05, 0.16] },
+  pirueta: { y: 0.124, u: 0.08, front: 0.26, tip: 1.22, r: 0.022, ls: [0.036, 0.05, 0.3] },
   vp9: { y: 0.055, u: 0.0, slide: true, tip: 0.147, r: 0.0125, ls: [0, -0.024, 0.1] },
   guara: { y: 0.0545, u: -0.004, slide: true, tip: 0.12, r: 0.0125, ls: [0, -0.0165, 0.091] },
   flecha: { tip: 0.17, r: 0.0125, ls: [0, -0.018, 0.122] },
@@ -108,6 +112,14 @@ export function buildOptic(k, kind, m) {
       const Y = y + 0.042;
       rings(k, [u - 0.05, u + 0.07], Y, y + 0.002);
       bigScope(k, { u0: u - 0.12, u1: u + 0.23, y: Y, obj: 0.028, objLen: 0.07, parallax: true });
+      return Y;
+    }
+    // Lince: tubo de 34 mm, torres baixas e largas, objetiva reta e alavanca de ampliação
+    case 'lince': {
+      const Y = y + 0.044;
+      rings(k, [u - 0.045, u + 0.075], Y, y + 0.002, 0.032);
+      bigScope(k, { u0: u - 0.12, u1: u + 0.25, y: Y, tube: 0.017, obj: 0.0285, objLen: 0.085, eye: 0.021, parallax: true, turretR: 0.0175 });
+      k.box(0.006, 0.016, 0.008, 0.008, Y + 0.026, u - 0.085, dark, { b: 0.002 });
       return Y;
     }
     // Águia: objetiva longa em cone, tubo grosso, torre de elevação alta com escala, dois botões
