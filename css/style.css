@@ -856,3 +856,25 @@ body.cine #touch-ui { visibility: hidden; }
 .tr-turn { display: inline-flex; gap: 3px; vertical-align: middle; }
 .tr-turn button { pointer-events: auto; min-width: 26px; height: 24px; padding: 0 5px; font: inherit; font-size: 11px; color: var(--text); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line-strong); border-radius: 3px; cursor: pointer; touch-action: none; }
 body.touch .tr-turn button { min-width: 36px; height: 34px; }
+
+/* ---------------- desempenho do rifle (centro de treinamento) ---------------- */
+.gr { padding: 10px 12px; border: 1px solid var(--line); background: var(--panel-solid); }
+.gr h4 { margin: 0 0 8px; font-family: var(--head); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-2); }
+.gr-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gr-tiles span { display: block; font-size: 11.5px; color: var(--muted); }
+.gr-tiles b { font-family: var(--head); font-size: 18px; }
+.train-card .gr-cap, .train-card .gr-read { font-size: 12px; margin: 8px 0 2px; color: var(--muted); }
+.train-card .gr-read { color: var(--text); min-height: 2.9em; font-variant-numeric: tabular-nums; }
+.gr-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
+.gr-plot text { fill: var(--muted); font-size: 9.5px; }
+.gr-lane { fill: rgba(255, 255, 255, 0.07); }
+.gr-grid { stroke: var(--line); }
+.gr-axis, .gr-cross { stroke: var(--line-strong); }
+.gr-ref { stroke: var(--muted); stroke-dasharray: 3 3; }
+.gr-area { fill: var(--accent-2); fill-opacity: 0.18; }
+.gr-line { fill: none; stroke: var(--accent-2); stroke-width: 2; stroke-linejoin: round; }
+.gr-dot { fill: var(--accent-2); stroke: var(--panel-solid); stroke-width: 2; }
+.gr-table { font-size: 12px; margin-bottom: 8px; }
+.gr-table summary { cursor: pointer; color: var(--muted); }
+.gr-table table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.gr-table th, .gr-table td { text-align: right; padding: 2px 4px; border-bottom: 1px solid var(--line); }

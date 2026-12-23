@@ -188,6 +188,7 @@ No menu principal, **Centro de treinamento** leva a um complexo com duas áreas 
 - **Guia das lunetas:** no menu principal, explica cada retículo letra por letra e calcula um tiro de exemplo.
 - **Rifle:** Seresta, Locomotiva .50, Telégrafo-63, Sépia .338, Farol .50, Realejo, Lamparina, Vitrola ou Matinê; o menu mostra calibre, luneta e distância prevista de cada um.
 - **Física em todo disparo** (js/balistica.js): cada tiro é um projétil em voo, calculado em passos de 2 ms com gravidade, arrasto do ar (tabelas padrão G1 e G7, coeficiente balístico, velocidade e massa típicos de cada calibre), vento e altura da mira sobre o cano. O acerto acontece onde e quando a trajetória encontra a placa, o poste, o muro ou o chão. Entram também o giro do projétil, a rotação e a curvatura da Terra, em valores aproximados de jogo. O estande fica a 20° de latitude sul e o rumo da pista é escolhido no menu. A mira vem regulada na distância padrão de cada arma (Seresta 100 m, Sépia 200 m, Locomotiva e Telégrafo 300 m, Farol 1.000 m, pistolas 25 m); a tecla Z ou o botão no painel muda a regulagem. O painel traz a **tabela de tiro**: quantos mil o projétil chega abaixo (▼) ou acima (▲) do centro em cada distância, sem vento.
+- **Desempenho do rifle:** ao escolher a arma, o menu mostra um gráfico de área da velocidade do projétil pela distância, o alcance, uma tabela e as barras de estatística (js/grafico.js).
 - **Luneta:** escolha ali mesmo a do rifle, a mesma do arsenal.
 - **Vento** (cenários de treino): sem vento, fraco, moderado ou forte lateral, frontal, traseiro ou variável. Com o Seresta, 5 m/s de vento lateral deslocam o impacto cerca de 7 cm a 200 m e 2,2 m a 1.000 m.
 - **Livre** ou **Desafio**: dois alvos por distância, da mais curta à mais longa, um disparo cada; os pontos do anel valem mais quanto maior a distância (na pista padrão, 25 m vale 1× e 200 m vale 8×; na extrema, 500 m vale 2× e 2.000 m vale 8×).
@@ -387,6 +388,7 @@ js/story.js         modo história: campanha, motor de missões, rendição, pri
 js/hands.js         mãos enluvadas articuladas da visão em primeira pessoa (falanges, articulações, tecido)
 js/training.js      centro de treinamento: estande de longa distância e dojô de bambus
 js/pinturas.js      cores e estampas dos rifles de luneta
+js/grafico.js       gráfico de desempenho do rifle no centro de treinamento
 js/guia.js          guia das lunetas
 js/scope.js         luneta: ocular, retículos (mil-dot, chevrons, árvore; segundo ou primeiro plano focal) e transição
 js/balistica.js     física do projétil no estande: gravidade, arrasto (G1/G7), vento, regulagem e tabela de tiro

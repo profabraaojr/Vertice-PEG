@@ -1,6 +1,7 @@
 // Navegação entre telas, opções de partida, seleção de armas e configurações.
 import { settings, saveSettings, resetSettings } from './settings.js';
 import { Guia } from './guia.js';
+import { drawStats } from './grafico.js';
 import { OPTICS, MUZZLES, COLORS, SLOTS, cleanFit, fitted, fitOf } from './acessorios.js';
 import { WEAPONS, PRIMARY_IDS, HEAVY_IDS, SECONDARY_IDS, MELEE_IDS, MODE_INFO, weaponStats, TEAMS, storyKit } from './config.js';
 import { EMBEDDED, BLOCKED_MSG } from './net.js';
@@ -766,6 +767,7 @@ export class Menu {
     this.trainOptics(o.rifle);
     const rd = fitOf(o.rifle, settings.loadout.fit);
     $('tr-rifle-info').textContent = rd ? `${rd.caliber} · ${rd.optic} · distância prevista ${rd.rangeText}` : '';
+    if (rd) drawStats($('tr-chart'), rd, { lane: o.lane, heading: o.heading });
     $('tr-dojo-best').textContent = `Recordes do desafio: katana ${best['dojo-katana'] || 0} · nodachi ${best['dojo-nodachi'] || 0} pontos`;
     if (this.current !== 'screen-training') this.show('screen-training');
   }

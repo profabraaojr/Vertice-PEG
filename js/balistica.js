@@ -9,7 +9,7 @@
 // São números de jogo, aproximados: não servem de referência para tiro real.
 export const G = 9.80665;
 const RHO = 1.225; // kg/m³
-const MACH = 340.3; // velocidade do som, m/s
+export const MACH = 340.3; // velocidade do som, m/s
 const BC_SI = 703.0696; // lb/pol² → kg/m²
 const K0 = (Math.PI / 8) * RHO / BC_SI;
 
