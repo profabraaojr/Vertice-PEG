@@ -332,7 +332,8 @@ export class StoryMission {
     const g = this.game, p = g.player;
     this.secret.visible = false;
     this.secret = null;
-    p.weapons.primary = new WeaponInstance(WEAPONS[SECRET_ID]);
+    this.gauntlets = new WeaponInstance(WEAPONS[SECRET_ID]);
+    p.weapons.primary = this.gauntlets;
     p.slot = 'primary';
     p.switchT = 0.45;
     p.zoomLevel = 0;
@@ -584,6 +585,13 @@ export class StoryMission {
         b.triedGiveUp = true;
         if (Math.random() < 0.55) this.surrender(b);
       }
+    }
+
+    // a arma secreta vale até o fim da missão, mesmo depois de mexer na tela de armas
+    if (this.gauntlets && p.weapons.primary !== this.gauntlets) {
+      p.weapons.primary = this.gauntlets;
+      if (p.slot === 'primary') g.viewmodel.setWeapon(p.weapon.def, true);
+      if (p.model && p.model.setWeapon) p.model.setWeapon(p.weapon.def);
     }
 
     this.interact(dt, this.blocksInput ? g.input : inp);

@@ -5,6 +5,7 @@ export const GRAVITY = 18;
 // Materiais que a munição atravessa e a fração do dano que sobra depois de cada objeto.
 export const SOFT = { wood: 0.65, plastic: 0.8 };
 export const CLIMB_MAX = 2.8; // altura que se alcança agarrando a borda, m
+export const CLIMB_TOP = 3; // nada acima disso é escalável: paredes e telhados ficam fora da área de jogo
 export const MAX_PIERCED = 3; // no quarto objeto o projétil para
 const EPS = 0.001;
 const STEP = 0.32; // degrau máximo vencido sem pular
@@ -84,7 +85,7 @@ export class World {
       for (const b of this.boxes) {
         if (x < b.min[0] || x > b.max[0] || z < b.min[2] || z > b.max[2]) continue;
         const up = b.max[1] - p.y;
-        if (up > 0.45 && up <= CLIMB_MAX && b.max[1] > top) top = b.max[1];
+        if (up > 0.45 && up <= CLIMB_MAX && b.max[1] <= CLIMB_TOP && b.max[1] > top) top = b.max[1];
       }
       if (!top) continue;
       // avança o bastante para o corpo ficar apoiado em cima, se houver espaço para ao menos agachar
