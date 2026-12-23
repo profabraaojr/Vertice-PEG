@@ -30,6 +30,8 @@ for (const [f, mime] of [...fs.readdirSync('assets/historia').map((f) => [`histo
   const d = fs.readFileSync(`assets/${f}`).toString('base64');
   for (const q of ["'", '"', '`']) html = html.split(`${q}assets/${f}${q}`).join(`${q}data:${mime};base64,${d}${q}`);
 }
+const dev = fs.readFileSync('assets/desenvolvedor.jpg').toString('base64');
+html = html.split('"assets/desenvolvedor.jpg"').join(`"data:image/jpeg;base64,${dev}"`);
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/vertice.html', html);
 console.log(`dist/vertice.html gerado (${(html.length / 1024).toFixed(0)} KB)`);

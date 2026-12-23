@@ -880,3 +880,19 @@ body.touch .tr-turn button { min-width: 36px; height: 34px; }
 .gr-table summary { cursor: pointer; color: var(--muted); }
 .gr-table table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .gr-table th, .gr-table td { text-align: right; padding: 2px 4px; border-bottom: 1px solid var(--line); }
+
+/* ---------------- tela de abertura (logo e desenvolvedor) ---------------- */
+#intro { position: fixed; inset: 0; z-index: 1001; display: flex; overflow: auto; padding: 16px; background: #000; text-align: center; }
+#intro.hidden { display: none; }
+.intro-box { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.intro-box .logo { display: flex; flex-direction: column; align-items: center; }
+.intro-box img { width: min(240px, 60vw, 34vh); height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 3px solid var(--accent); margin-top: 10px; }
+.intro-role { margin: 6px 0 0; font-family: var(--head); font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+.intro-name { margin: 0 0 10px; font-family: var(--head); font-size: clamp(20px, 4vw, 28px); font-weight: 600; }
+@media (max-height: 520px) {
+  .intro-box { gap: 4px; }
+  .intro-box .logo-mark { display: none; }
+  .intro-box .logo h1 { font-size: 34px; margin: 0; }
+  .intro-box .tagline { display: none; }
+  .intro-box img { width: 34vh; margin-top: 2px; }
+}

@@ -24,11 +24,12 @@ import { Net } from './net.js';
 import { initGunEnvironment } from './guns.js';
 import { WeaponPreview } from './preview.js';
 import { showAgeNotice } from './idade.js';
+import { showIntro } from './apresentacao.js';
 import { activeLook, migrateProfiles } from './profiles.js';
 
 class App {
   constructor() {
-    showAgeNotice();
+    showIntro(showAgeNotice);
     const canvas = document.getElementById('game');
     this.canvas = canvas;
     this.forceNoLock = new URLSearchParams(location.search).has('nolock');

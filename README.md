@@ -390,6 +390,7 @@ js/hands.js         mãos enluvadas articuladas da visão em primeira pessoa (fa
 js/training.js      centro de treinamento: estande de longa distância e dojô de bambus
 js/pinturas.js      cores e estampas dos rifles de luneta
 js/grafico.js       gráfico de desempenho do rifle no centro de treinamento
+js/apresentacao.js  tela de abertura com a logo e o desenvolvedor
 js/guia.js          guia das lunetas
 js/scope.js         luneta: ocular, retículos (mil-dot, chevrons, árvore; segundo ou primeiro plano focal) e transição
 js/balistica.js     física do projétil no estande: gravidade, arrasto (G1/G7), vento, regulagem e tabela de tiro
