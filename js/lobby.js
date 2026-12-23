@@ -173,7 +173,7 @@ export class Lobby {
     this.status('Criando a sala…');
     const code = await this.net.createRoom(this.name());
     this.hostInit(code);
-    this.status('Sala criada. Envie o código ou o link aos colegas.');
+    this.status('Sala criada. Envie o código ou o link e deixe o jogo aberto na tela até os colegas entrarem.');
     this.addChat(null, null, `Sala ${code} criada. Compartilhe o código para os colegas entrarem.`);
   }
 

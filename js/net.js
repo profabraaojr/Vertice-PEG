@@ -270,7 +270,13 @@ export class Net {
         this.setupChannel(fast, 0, 'fast', this.host);
         this.setupChannel(ctrl, 0, 'ctrl', this.host);
         const prevOpen = ctrl.onopen;
-        const t = setTimeout(() => reject(new Error('Não foi possível entrar na sala. O anfitrião pode estar numa rede que bloqueia a conexão. Tentem de novo ou usem outra rede.')), 20000);
+        const t = setTimeout(() => {
+          // duas causas diferentes: o anfitrião nem respondeu, ou respondeu e as redes não se ligaram
+          const pc = ctrl.conn.peerConnection;
+          reject(new Error(pc && pc.remoteDescription
+            ? 'O anfitrião respondeu, mas a rede não deixou os aparelhos se ligarem. Testem os dois no mesmo Wi-Fi ou em outra rede.'
+            : 'O anfitrião não respondeu. Peça que deixe o jogo aberto na tela, sem trocar de aplicativo, e tente de novo.'));
+        }, 20000);
         ctrl.onopen = () => { clearTimeout(t); prevOpen(); resolve(); };
         peer.on('error', (err) => { clearTimeout(t); reject(peerError(err)); });
       });
