@@ -72,7 +72,7 @@ function rear(s, o) {
 export function buildRifle(md, k, out, sub, M) {
   const { gunmetal, steelDark, polyDark, rubber, bore } = M;
   switch (md.type) {
-    // ============================================================ Ferrão .50 (id 'm82')
+    // ============================================================ Locomotiva .50 (id 'm82')
     case 'm82': {
       const recv = mat('gunmetal', md.body);
       const dark = mat('polymer', 0x1b1c1e);
@@ -129,7 +129,7 @@ export function buildRifle(md, k, out, sub, M) {
       out.flashScale = 0.34;
       break;
     }
-    // ============================================================ Estepe-63 (id 'svd')
+    // ============================================================ Telégrafo-63 (id 'svd')
     case 'svd': {
       const wood = mat('wood', 0xc58a52);
       const steel = mat('steel', 0x2c2e31);
@@ -179,7 +179,7 @@ export function buildRifle(md, k, out, sub, M) {
       out.flashScale = 0.2;
       break;
     }
-    // ============================================================ Espectro .338 LM
+    // ============================================================ Sépia .338 LM
     case 'spectre': {
       const fde = mat('polymer', md.body);
       const black = mat('polymer', 0x18191b);
@@ -226,7 +226,7 @@ export function buildRifle(md, k, out, sub, M) {
       out.flashScale = 0.05; // supressor: clarão quase invisível
       break;
     }
-    // ============================================================ Horizonte .50 LR
+    // ============================================================ Farol .50 LR
     case 'lr50': {
       const od = mat('polymer', md.body);
       const black = mat('polymer', 0x161718);
@@ -282,7 +282,7 @@ export function buildRifle(md, k, out, sub, M) {
       out.flashScale = 0.3;
       break;
     }
-    // ============================================================ Cometa 14,5
+    // ============================================================ Realejo 14,5
     case 'cometa': {
       const body = mat('polymer', md.body), metal = mat('gunmetal', md.body), grip = mat('rubber', 0x3a4030), dark = mat('gunmetal', 0x222427), steel = mat('steel', 0x303338);
       // caixa inferior com o poço do carregador e caixa superior com três janelas sob o trilho
@@ -317,7 +317,7 @@ export function buildRifle(md, k, out, sub, M) {
       out.sightY = 0.168; out.muzzle.position.set(0, 0.079, -1.69); out.flashScale = 0.4;
       break;
     }
-    // ============================================================ Pipoca 14,5 (tiro único)
+    // ============================================================ Lamparina 14,5 (tiro único)
     case 'pipoca': {
       const body = mat('polymer', md.body), metal = mat('gunmetal', md.body), grip = mat('rubber', 0x3a4030), dark = mat('gunmetal', 0x1f2124), steel = mat('steel', 0x4a4e54), black = mat('gunmetal', 0x18191b);
       k.prof([[-0.21, 0.0], [-0.21, 0.104], [0.035, 0.104], [0.1, 0.09], [0.1, 0.01], [0.03, -0.008], [-0.03, -0.008]], 0.064, body, { b: 0.005 });
@@ -343,7 +343,7 @@ export function buildRifle(md, k, out, sub, M) {
       out.sightY = 0.192; out.muzzle.position.set(0, 0.073, -1.51); out.flashScale = 0.42;
       break;
     }
-    // ============================================================ Jujuba 12,7 (bullpup)
+    // ============================================================ Vitrola 12,7 (bullpup)
     case 'jujuba': {
       const body = mat('gunmetal', md.body), dark = mat('polymer', 0x17181a), wood = mat('wood', 0xb8743a), steel = mat('steel', 0x2f3236);
       k.prof([[-0.4, 0.0], [-0.4, 0.045], [-0.15, 0.06], [-0.15, 0.08], [0.21, 0.08], [0.21, 0.014], [0.04, 0.0], [-0.12, -0.004]], 0.05, body, { b: 0.005 });
@@ -368,7 +368,7 @@ export function buildRifle(md, k, out, sub, M) {
       out.sightY = 0.156; out.muzzle.position.set(0, 0.048, -0.985); out.flashScale = 0.34;
       break;
     }
-    // ============================================================ Pirueta 12,7 (semiautomático)
+    // ============================================================ Matinê 12,7 (semiautomático)
     case 'pirueta': {
       const body = mat('gunmetal', md.body), dark = mat('polymer', 0x17181a), steel = mat('steel', 0x2f3236);
       k.prof([[-0.12, 0.01], [-0.12, 0.09], [-0.09, 0.112], [0.3, 0.112], [0.34, 0.09], [0.34, 0.012], [0.12, 0.004], [-0.02, 0.0]], 0.054, body, { b: 0.005 });

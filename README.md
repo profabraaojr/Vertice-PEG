@@ -115,13 +115,13 @@ Detalhes de cada missão:
 1. **Resgate:** se o alarme soar, o resgate inteiro, até a viatura, precisa terminar em 90 segundos. Os reféns só avançam com o agente por perto. Falha se um refém for atingido pelo agente (explosões contam) ou se o tempo acabar.
 2. **Bomba:** o artefato fica num de três prédios, sorteado a cada partida. O detector mostra a força do sinal e o bipe acelera com a proximidade; a Central dá pistas do setor. No painel, cortam-se os fios na ordem dos símbolos do visor (teclas 1 a 4 ou toque); um fio fora de ordem tira 25 segundos. Tempo: 5 min (Recruta), 4 min (Soldado), 3 min 10 s (Veterano).
 3. **Captura:** Vugo foge quando percebe o agente. Os tiros o ferem, mas não o matam: ferido, ele se rende. Render Vugo sem disparar contra ele vale 500 pontos extras.
-4. **Atirador de elite:** o agente começa no alto de um bloco de pedra com o Longinus .338. Camuflado, só é localizado por alguns segundos depois de cada disparo (ou se um criminoso chegar muito perto). A equipe avança de ponto em ponto quando o caminho está livre. Falha se toda a equipe cair ou se um civil for atingido.
+4. **Atirador de elite:** o agente começa no alto de um bloco de pedra com o Seresta .338. Camuflado, só é localizado por alguns segundos depois de cada disparo (ou se um criminoso chegar muito perto). A equipe avança de ponto em ponto quando o caminho está livre. Falha se toda a equipe cair ou se um civil for atingido.
 
 Falhas comuns: o agente ser abatido.
 
 ## Luneta, vento e birutas
 
-**Luneta.** Nos rifles de precisão, o botão direito (no celular, o botão LUNETA) alterna dois níveis de ampliação (no Longinus, cerca de 4× e 16×). A arma sobe até o olho, a imagem se fecha num túnel e a ampliação cresce suavemente; a precisão total vale quando a imagem estabiliza. O retículo depende do rifle (veja Rifles de precisão). No Longinus e no Ferrão .50 é mil-dot de segundo plano focal, como nas lunetas táticas de longo alcance: fica fixo no centro, tem o mesmo tamanho nos dois níveis e, na ampliação máxima, cada ponto vale 1 mil (1 metro a 1.000 m, 10 cm a 100 m). Use os pontos para compensar o vento e a queda.
+**Luneta.** Nos rifles de precisão, o botão direito (no celular, o botão LUNETA) alterna dois níveis de ampliação (no Seresta, cerca de 4× e 16×). A arma sobe até o olho, a imagem se fecha num túnel e a ampliação cresce suavemente; a precisão total vale quando a imagem estabiliza. O retículo depende do rifle (veja Rifles de precisão). No Seresta e na Locomotiva .50 é mil-dot de segundo plano focal, como nas lunetas táticas de longo alcance: fica fixo no centro, tem o mesmo tamanho nos dois níveis e, na ampliação máxima, cada ponto vale 1 mil (1 metro a 1.000 m, 10 cm a 100 m). Use os pontos para compensar o vento e a queda.
 
 **Vento.** Toda partida tem vento, com direção e intensidade que mudam aos poucos: cada condição dura de 25 a 45 segundos e há pequenas rajadas naturais. O vento desvia os projéteis conforme o "atraso" do projétil no ar (lag = c · D² / v0), então o efeito cresce com o quadrado da distância: quase nada nos tiros curtos dos mapas e bastante no estande. A mira não corrige o vento automaticamente. No multijogador, o anfitrião envia o vento para todos.
 
@@ -135,21 +135,21 @@ Nove rifles de precisão, todos com luneta, retículo próprio, sons, recuo e an
 
 | Rifle | Ação | Calibre | Luneta e retículo | Distância prevista |
 |---|---|---|---|---|
-| Longinus .338 | ferrolho | .338 Lapua Magnum | 4–16×, mil-dot | 30 a 300 m |
-| Ferrão .50 | semiautomática | .50 BMG | 4–18×, mil-dot; bipé e freio de boca | 100 a 1.000 m |
-| Estepe-63 | semiautomática | 7,62 × 54 mm R | 4–15×, montada à esquerda, com chevrons, escala de deriva e curva de distância | 50 a 600 m |
-| Espectro .338 LM | ferrolho | .338 Lapua Magnum | tática 4–20×, retículo em árvore (mrad); chassi moderno e supressor | 100 a 1.200 m |
-| Horizonte .50 LR | ferrolho | .50 BMG | 6–50× em três ampliações, retículo em árvore no primeiro plano focal | 1.000 a 2.000 m |
-| Cometa 14,5 | ferrolho, 5 tiros | 14,5 × 114 mm | 6–24×, retículo em malha no primeiro plano focal | 1.000 a 4.000 m |
-| Pipoca 14,5 | tiro único | 14,5 × 114 mm | 7–35×, retículo em árvore no primeiro plano focal | 1.000 a 4.000 m |
-| Jujuba 12,7 | ferrolho, 5 tiros (bullpup) | 12,7 × 108 mm | 4–16×, mil-dot | 300 a 2.000 m |
-| Pirueta 12,7 | semiautomática, 5 tiros | 12,7 × 108 mm | 4–20×, retículo em árvore | 300 a 1.800 m |
+| Seresta .338 | ferrolho | .338 Lapua Magnum | 4–16×, mil-dot | 30 a 300 m |
+| Locomotiva .50 | semiautomática | .50 BMG | 4–18×, mil-dot; bipé e freio de boca | 100 a 1.000 m |
+| Telégrafo-63 | semiautomática | 7,62 × 54 mm R | 4–15×, montada à esquerda, com chevrons, escala de deriva e curva de distância | 50 a 600 m |
+| Sépia .338 LM | ferrolho | .338 Lapua Magnum | tática 4–20×, retículo em árvore (mrad); chassi moderno e supressor | 100 a 1.200 m |
+| Farol .50 LR | ferrolho | .50 BMG | 6–50× em três ampliações, retículo em árvore no primeiro plano focal | 1.000 a 2.000 m |
+| Realejo 14,5 | ferrolho, 5 tiros | 14,5 × 114 mm | 6–24×, retículo em malha no primeiro plano focal | 1.000 a 4.000 m |
+| Lamparina 14,5 | tiro único | 14,5 × 114 mm | 7–35×, retículo em árvore no primeiro plano focal | 1.000 a 4.000 m |
+| Vitrola 12,7 | ferrolho, 5 tiros (bullpup) | 12,7 × 108 mm | 4–16×, mil-dot | 300 a 2.000 m |
+| Matinê 12,7 | semiautomática, 5 tiros | 12,7 × 108 mm | 4–20×, retículo em árvore | 300 a 1.800 m |
 
-**Pinturas.** Os nove rifles de luneta têm cores e estampas próprias. No arsenal ou na tela do estande dá para trocar entre Arara, Chiclete, Galáxia, Melancia, Onça, Raio, Festa, Mar, Pipa e Clássica (sóbria). As pinturas são desenhadas pelo código (js/pinturas.js).
+**Pinturas.** Os nove rifles de luneta têm tons pastel e estampas próprias. No arsenal ou na tela do estande dá para trocar entre Arara, Chiclete, Galáxia, Melancia, Onça, Raio, Festa, Mar, Pipa e Clássica (sóbria). As pinturas são desenhadas pelo código (js/pinturas.js).
 
-Todos os rifles têm nomes e desenhos fictícios, sem vínculo com fabricantes: o Ferrão .50 é um semiautomático pesado de grande calibre, o Estepe-63 um semiautomático leve de luneta lateral, o Espectro um ferrolho de chassi moderno e o Horizonte um projeto para distâncias extremas. O Ferrão e o Horizonte atravessam dois alvos. O Ferrão recua com a culatra e o Estepe com o ferrolho a cada tiro; o Espectro e o Horizonte exigem o ciclo do ferrolho (o do Horizonte é mais lento). O Espectro é suprimido: o disparo é um estalo abafado. A ficha de cada arma no arsenal mostra categoria, calibre, luneta, distância prevista, ação, ampliações e barras de dano, cadência, precisão, alcance, mobilidade, estabilidade e controle de recuo.
+Todos os rifles têm nomes e desenhos fictícios, sem vínculo com fabricantes: a Locomotiva .50 é um semiautomático pesado de grande calibre, o Telégrafo-63 um semiautomático leve de luneta lateral, o Sépia um ferrolho de chassi moderno e o Farol um projeto para distâncias extremas. A Locomotiva e o Farol atravessam dois alvos. A Locomotiva recua com a culatra e o Telégrafo com o ferrolho a cada tiro; o Sépia e o Farol exigem o ciclo do ferrolho (o do Farol é mais lento). O Sépia é suprimido: o disparo é um estalo abafado. A ficha de cada arma no arsenal mostra categoria, calibre, luneta, distância prevista, ação, ampliações e barras de dano, cadência, precisão, alcance, mobilidade, estabilidade e controle de recuo.
 
-No retículo de primeiro plano focal (Horizonte, Cometa e Pipoca), o desenho cresce com a ampliação e cada marca vale sempre 1 mil. Nos de segundo plano focal (os demais), o retículo tem tamanho fixo e está calibrado na ampliação máxima.
+No retículo de primeiro plano focal (Farol, Realejo e Lamparina), o desenho cresce com a ampliação e cada marca vale sempre 1 mil. Nos de segundo plano focal (os demais), o retículo tem tamanho fixo e está calibrado na ampliação máxima.
 
 **Lunetas de longo alcance** (fuzis e rifles de precisão, no arsenal ou na tela do estande), com nomes e desenhos fictícios:
 - **Águia 4,5–27×50 FFP:** retículo em árvore iluminado em vermelho: régua horizontal de ±10,5 mil, haste até 34 mil, réguas de deriva nas linhas pares e pontos nas ímpares.
@@ -182,14 +182,14 @@ No menu principal, **Centro de treinamento** leva a um complexo com duas áreas 
 - Raia de 24 m de largura que sai do galpão de tiro e vai até uma barreira de terra a 230 m, com placas de distância e birutas.
 - **Pista padrão:** alvos de aço com anéis de 1 a 10 pontos a 25, 50, 100, 150 e 200 m. Ao serem atingidos, balançam, e o "tim" do aço chega com atraso nas distâncias longas (velocidade do som).
 - Painel de observação: mostra a face do alvo com os últimos impactos e diz a distância do centro (por exemplo, "6 cm abaixo, 4 cm à direita").
-- **Pista extrema:** a barreira do fundo some e o terreno se abre até o horizonte; os alvos ficam a 500, 1.000, 1.500 e 2.000 m (diâmetros de 2 a 5,2 m), em ângulos diferentes para que nenhum encubra outro. O projétil leva segundos para chegar (cerca de 1,4 s a 1.000 m e 3,5 s a 2.000 m com o Horizonte .50): o acerto, ou a nuvem de poeira do erro, aparece depois do tempo de voo. Um observador informa o desvio em metros e em miliradianos, a unidade do retículo em árvore, para o ajuste do disparo seguinte. Birutas maiores ao longo da pista continuam legíveis pela luneta.
+- **Pista extrema:** a barreira do fundo some e o terreno se abre até o horizonte; os alvos ficam a 500, 1.000, 1.500 e 2.000 m (diâmetros de 2 a 5,2 m), em ângulos diferentes para que nenhum encubra outro. O projétil leva segundos para chegar (cerca de 1,4 s a 1.000 m e 3,5 s a 2.000 m com o Farol .50): o acerto, ou a nuvem de poeira do erro, aparece depois do tempo de voo. Um observador informa o desvio em metros e em miliradianos, a unidade do retículo em árvore, para o ajuste do disparo seguinte. Birutas maiores ao longo da pista continuam legíveis pela luneta.
 - **Pista ultra:** alvos a 2.500, 3.000, 3.500 e 4.000 m, com o terreno acompanhando a curvatura da Terra.
 - **Torres da luneta:** setas do teclado ou botões do painel, 0,1 mil por clique (com Shift, 1 mil); Backspace zera. A tabela de tiro pode ser escondida para treinar.
 - **Guia das lunetas:** no menu principal, explica cada retículo letra por letra e calcula um tiro de exemplo.
-- **Rifle:** Longinus, Ferrão .50, Estepe-63, Espectro .338, Horizonte .50, Cometa, Pipoca, Jujuba ou Pirueta; o menu mostra calibre, luneta e distância prevista de cada um.
-- **Física em todo disparo** (js/balistica.js): cada tiro é um projétil em voo, calculado em passos de 2 ms com gravidade, arrasto do ar (tabelas padrão G1 e G7, coeficiente balístico, velocidade e massa típicos de cada calibre), vento e altura da mira sobre o cano. O acerto acontece onde e quando a trajetória encontra a placa, o poste, o muro ou o chão. Entram também o giro do projétil, a rotação e a curvatura da Terra, em valores aproximados de jogo. O estande fica a 20° de latitude sul e o rumo da pista é escolhido no menu. A mira vem regulada na distância padrão de cada arma (Longinus 100 m, Espectro 200 m, Ferrão e Estepe 300 m, Horizonte 1.000 m, pistolas 25 m); a tecla Z ou o botão no painel muda a regulagem. O painel traz a **tabela de tiro**: quantos mil o projétil chega abaixo (▼) ou acima (▲) do centro em cada distância, sem vento.
+- **Rifle:** Seresta, Locomotiva .50, Telégrafo-63, Sépia .338, Farol .50, Realejo, Lamparina, Vitrola ou Matinê; o menu mostra calibre, luneta e distância prevista de cada um.
+- **Física em todo disparo** (js/balistica.js): cada tiro é um projétil em voo, calculado em passos de 2 ms com gravidade, arrasto do ar (tabelas padrão G1 e G7, coeficiente balístico, velocidade e massa típicos de cada calibre), vento e altura da mira sobre o cano. O acerto acontece onde e quando a trajetória encontra a placa, o poste, o muro ou o chão. Entram também o giro do projétil, a rotação e a curvatura da Terra, em valores aproximados de jogo. O estande fica a 20° de latitude sul e o rumo da pista é escolhido no menu. A mira vem regulada na distância padrão de cada arma (Seresta 100 m, Sépia 200 m, Locomotiva e Telégrafo 300 m, Farol 1.000 m, pistolas 25 m); a tecla Z ou o botão no painel muda a regulagem. O painel traz a **tabela de tiro**: quantos mil o projétil chega abaixo (▼) ou acima (▲) do centro em cada distância, sem vento.
 - **Luneta:** escolha ali mesmo a do rifle, a mesma do arsenal.
-- **Vento** (cenários de treino): sem vento, fraco, moderado ou forte lateral, frontal, traseiro ou variável. Com o Longinus, 5 m/s de vento lateral deslocam o impacto cerca de 7 cm a 200 m e 2,2 m a 1.000 m.
+- **Vento** (cenários de treino): sem vento, fraco, moderado ou forte lateral, frontal, traseiro ou variável. Com o Seresta, 5 m/s de vento lateral deslocam o impacto cerca de 7 cm a 200 m e 2,2 m a 1.000 m.
 - **Livre** ou **Desafio**: dois alvos por distância, da mais curta à mais longa, um disparo cada; os pontos do anel valem mais quanto maior a distância (na pista padrão, 25 m vale 1× e 200 m vale 8×; na extrema, 500 m vale 2× e 2.000 m vale 8×).
 
 **Dojô · cortes em bambu**
@@ -325,7 +325,7 @@ Limites conhecidos: como o jogo roda no navegador, quem altera o próprio jogo a
 
 **Modos.** *Equipe contra equipe* (Vanguarda × Sentinela) em rodadas de eliminação, com fase de preparação, cronômetro de 1:55 e vitória por número de rodadas; quando o tempo acaba, vence a equipe com mais sobreviventes ou, em caso de empate, a que tem mais vida somada. *Mata-mata*, todos contra todos, com renascimento em pontos seguros e limite de eliminações ou de tempo. *Treinamento*, com bots que renascem continuamente, munição infinita, estatísticas de precisão e a opção de bots que não revidam.
 
-**Armas.** Vinte e quatro armas, incluindo as armas pesadas restritas (Ciclone R6 e bazuca): pistolas (VP-9 e Brasa .50), submetralhadora (Ratel MK2), rifles de assalto (Tempest AR-K e Kestrel M7), rifles de precisão (Longinus .338, Ferrão .50, Estepe-63, Espectro .338 LM e Horizonte .50 LR), escopeta (Bulldog 12), energia (Manoplas Fulgor) e corpo a corpo (katanas Kaze e Nodachi Raijin). Cada uma tem dano, multiplicador na cabeça, cadência, pente, reserva, tempo de recarga, recuo vertical e horizontal, dispersão (que cresce com movimento, salto e disparos seguidos e diminui agachado ou mirando), queda de dano com a distância, mobilidade, modelo 3D e som próprios.
+**Armas.** Vinte e oito armas, incluindo as armas pesadas restritas (Ciclone R6 e bazuca): pistolas (VP-9 e Brasa .50), submetralhadora (Ratel MK2), rifles de assalto (Tempest AR-K e Kestrel M7), rifles de precisão (Seresta .338, Locomotiva .50, Telégrafo-63, Sépia .338 LM, Farol .50 LR, Realejo 14,5, Lamparina 14,5, Vitrola 12,7 e Matinê 12,7), escopeta (Bulldog 12), energia (Manoplas Fulgor) e corpo a corpo (katanas Kaze e Nodachi Raijin). Cada uma tem dano, multiplicador na cabeça, cadência, pente, reserva, tempo de recarga, recuo vertical e horizontal, dispersão (que cresce com movimento, salto e disparos seguidos e diminui agachado ou mirando), queda de dano com a distância, mobilidade, modelo 3D e som próprios.
 
 **Miras e dispositivos de boca.** Em **Seleção de armas**, abaixo da prévia, cada arma aceita uma mira (ferro, ponto vermelho, holográfica, prisma 4×, telescópica 4–9×, LPVO 1–6×, laser, noturna e térmica) e um dispositivo de boca (silenciador, freio, compensador, quebra-chamas, compensador linear, choque, multifunção, reforçador de recuo, lança-granadas). A lista muda conforme a arma: revólveres não aceitam silenciador, o choque é da escopeta e o lança-granadas é dos fuzis. Os efeitos valem de fato: com o silenciador, por exemplo, os bots só ouvem o tiro a 13 m, em vez de 50 m. A escolha fica salva por arma e aparece para os demais na sala online, onde o anfitrião confere cada opção.
 
@@ -363,7 +363,7 @@ js/map.js           layouts e temas dos quatro mapas, geometria, colisores, rada
 js/physics.js       colisão e raycast contra o cenário
 js/nav.js           A* e suavização de trajetos
 js/guns.js          modelos detalhados das armas (perfis extrudados, materiais, reflexos)
-js/rifles.js        modelos dos rifles Ferrão .50, Estepe-63, Espectro e Horizonte
+js/rifles.js        modelos dos demais rifles de luneta
 js/acessorios.js    miras e dispositivos de boca: dados, armas compatíveis e ficha ajustada
 js/pecas.js         modelos 3D dos acessórios e ponto do laser
 js/termica.js       imagem térmica (corpos em branco)

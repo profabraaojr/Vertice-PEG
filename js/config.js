@@ -194,7 +194,7 @@ export const WEAPONS = {
     desc: 'Compacto, com o carregador atrás do gatilho e luneta embutida na capa. Ágil em corredores e rápido nos disparos; a recarga é mais demorada.',
   },
   longinus: {
-    id: 'longinus', name: 'Longinus .338', caliber: '.338 Lapua Magnum', optic: 'Luneta 4–16× · retículo mil-dot', rangeText: '30 a 300 m', category: 'Rifle de precisão', slot: 'primary',
+    id: 'longinus', name: 'Seresta .338', caliber: '.338 Lapua Magnum', optic: 'Luneta 4–16× · retículo mil-dot', rangeText: '30 a 300 m', category: 'Rifle de precisão', slot: 'primary',
     damage: 118, headMult: 2.5, legMult: 0.8, rpm: 44, auto: false, pellets: 1,
     mag: 5, reserve: 25, reload: 3.3,
     spread: 0.085, scopedSpread: 0.0004, moveSpread: 0.12, airSpread: 0.25, crouchMult: 0.8, adsMult: 1,
@@ -207,7 +207,7 @@ export const WEAPONS = {
     desc: 'Ferrolho com luneta de dois níveis. Elimina com um disparo no tronco.',
   },
   m82: {
-    id: 'm82', name: 'Ferrão .50', category: 'Rifle de precisão semiautomático', slot: 'primary',
+    id: 'm82', name: 'Locomotiva .50', category: 'Rifle de precisão semiautomático', slot: 'primary',
     damage: 165, headMult: 2.2, legMult: 0.85, rpm: 70, auto: false, pellets: 1,
     mag: 10, reserve: 30, reload: 4.2, pierce: 2,
     spread: 0.11, scopedSpread: 0.0005, moveSpread: 0.16, airSpread: 0.3, crouchMult: 0.75, adsMult: 1,
@@ -222,7 +222,7 @@ export const WEAPONS = {
     desc: 'Semiautomático de grande calibre (.50), com freio de boca e bipé. Pesado e de recuo forte; o projétil atravessa dois alvos e chega longe com pouca queda.',
   },
   svd: {
-    id: 'svd', name: 'Estepe-63', category: 'Rifle de precisão semiautomático', slot: 'primary',
+    id: 'svd', name: 'Telégrafo-63', category: 'Rifle de precisão semiautomático', slot: 'primary',
     damage: 92, headMult: 2.4, legMult: 0.8, rpm: 140, auto: false, pellets: 1,
     mag: 10, reserve: 40, reload: 2.8,
     spread: 0.06, scopedSpread: 0.0012, moveSpread: 0.09, airSpread: 0.2, crouchMult: 0.8, adsMult: 1,
@@ -237,7 +237,7 @@ export const WEAPONS = {
     desc: 'Semiautomático leve, de coronha vazada e luneta lateral: disparos rápidos, recuo moderado e boa mobilidade. Precisa de dois acertos no tronco.',
   },
   spectre: {
-    id: 'spectre', name: 'Espectro .338 LM', category: 'Rifle de precisão', slot: 'primary',
+    id: 'spectre', name: 'Sépia .338 LM', category: 'Rifle de precisão', slot: 'primary',
     damage: 125, headMult: 2.5, legMult: 0.8, rpm: 50, auto: false, pellets: 1,
     mag: 5, reserve: 25, reload: 3.0,
     spread: 0.08, scopedSpread: 0.0003, moveSpread: 0.11, airSpread: 0.24, crouchMult: 0.8, adsMult: 1,
@@ -252,7 +252,7 @@ export const WEAPONS = {
     desc: 'Ferrolho moderno com chassi de alumínio e supressor, de estética militar contemporânea. Silencioso, estável e muito preciso.',
   },
   lr50: {
-    id: 'lr50', name: 'Horizonte .50 LR', category: 'Rifle de precisão de longo alcance', slot: 'primary',
+    id: 'lr50', name: 'Farol .50 LR', category: 'Rifle de precisão de longo alcance', slot: 'primary',
     damage: 190, headMult: 2.2, legMult: 0.9, rpm: 30, auto: false, pellets: 1,
     mag: 5, reserve: 20, reload: 4.6, pierce: 2,
     spread: 0.13, scopedSpread: 0.0002, moveSpread: 0.2, airSpread: 0.35, crouchMult: 0.7, adsMult: 1,
@@ -267,7 +267,7 @@ export const WEAPONS = {
     desc: 'Ferrolho de cano longo para distâncias extremas. Muito pesado e lento de manejar; a luneta tem três ampliações e retículo em árvore para segurar queda e vento.',
   },
   cometa: {
-    id: 'cometa', name: 'Cometa 14,5', category: 'Rifle antimaterial de ferrolho', slot: 'primary',
+    id: 'cometa', name: 'Realejo 14,5', category: 'Rifle antimaterial de ferrolho', slot: 'primary',
     damage: 230, headMult: 2.2, legMult: 0.9, rpm: 26, auto: false, pellets: 1,
     mag: 5, reserve: 20, reload: 5, pierce: 3,
     spread: 0.14, scopedSpread: 0.00025, moveSpread: 0.22, airSpread: 0.36, crouchMult: 0.7, adsMult: 1,
@@ -282,7 +282,7 @@ export const WEAPONS = {
     desc: 'Ferrolho de 2 metros, carregador de cinco e punho dianteiro. Além de 3.000 m, vento, giro do projétil e curvatura da Terra decidem o tiro.',
   },
   pipoca: {
-    id: 'pipoca', name: 'Pipoca 14,5', category: 'Rifle antimaterial de tiro único', slot: 'primary',
+    id: 'pipoca', name: 'Lamparina 14,5', category: 'Rifle antimaterial de tiro único', slot: 'primary',
     damage: 240, headMult: 2.2, legMult: 0.9, rpm: 24, auto: false, pellets: 1,
     mag: 1, reserve: 15, reload: 3.8, pierce: 3,
     spread: 0.14, scopedSpread: 0.0002, moveSpread: 0.22, airSpread: 0.36, crouchMult: 0.7, adsMult: 1,
@@ -297,7 +297,7 @@ export const WEAPONS = {
     desc: 'Um cartucho por vez, colocado à mão. É o mais preciso dos quatro e o que mais cobra: cada erro custa uma recarga inteira.',
   },
   jujuba: {
-    id: 'jujuba', name: 'Jujuba 12,7', category: 'Rifle antimaterial compacto (bullpup)', slot: 'primary',
+    id: 'jujuba', name: 'Vitrola 12,7', category: 'Rifle antimaterial compacto (bullpup)', slot: 'primary',
     damage: 195, headMult: 2.2, legMult: 0.9, rpm: 32, auto: false, pellets: 1,
     mag: 5, reserve: 20, reload: 4.4, pierce: 2,
     spread: 0.14, scopedSpread: 0.0004, moveSpread: 0.22, airSpread: 0.36, crouchMult: 0.7, adsMult: 1,
@@ -312,7 +312,7 @@ export const WEAPONS = {
     desc: 'O carregador fica atrás do punho, o que encurta a arma. O projétil é pesado e lento: cai bastante, mas segura bem o vento.',
   },
   pirueta: {
-    id: 'pirueta', name: 'Pirueta 12,7', category: 'Rifle antimaterial semiautomático', slot: 'primary',
+    id: 'pirueta', name: 'Matinê 12,7', category: 'Rifle antimaterial semiautomático', slot: 'primary',
     damage: 180, headMult: 2.2, legMult: 0.9, rpm: 60, auto: false, pellets: 1,
     mag: 5, reserve: 25, reload: 4.3, pierce: 2,
     spread: 0.14, scopedSpread: 0.0005, moveSpread: 0.22, airSpread: 0.36, crouchMult: 0.7, adsMult: 1,

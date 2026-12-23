@@ -1,17 +1,17 @@
-// Pinturas dos rifles de luneta: cores vivas e estampas desenhadas em canvas, sem imagens externas.
+// Pinturas dos rifles de luneta: tons pastel e estampas desenhadas em canvas, sem imagens externas.
 // base: corpo da arma · detalhe: cor da estampa · dois: metal secundário e luneta · tres: peças de aço · cabo: empunhaduras e soleira
 import * as THREE from '../vendor/three.module.min.js';
 
 export const PINTURAS = {
-  arara: { name: 'Arara', info: 'Azul com listras amarelas.', estampa: 'listras', base: '#1565d8', detalhe: '#ffd21f', dois: '#e53935', tres: '#ffd21f', cabo: '#10864a' },
-  chiclete: { name: 'Chiclete', info: 'Rosa com bolinhas brancas.', estampa: 'bolinhas', base: '#ff4f9a', detalhe: '#ffffff', dois: '#35c8e0', tres: '#ffe45c', cabo: '#7b3fc4' },
-  galaxia: { name: 'Galáxia', info: 'Roxo estrelado.', estampa: 'estrelas', base: '#4b2a9e', detalhe: '#fff3a0', dois: '#e0409f', tres: '#3fd9d0', cabo: '#1d2a6b' },
-  melancia: { name: 'Melancia', info: 'Vermelho com sementes e casca verde.', estampa: 'sementes', base: '#ef3b4e', detalhe: '#241418', dois: '#2e9e3f', tres: '#c9f27a', cabo: '#14662a' },
-  onca: { name: 'Onça', info: 'Amarelo com pintas.', estampa: 'pintas', base: '#f6a81c', detalhe: '#3a2108', dois: '#1f8a70', tres: '#ffe08a', cabo: '#5a3412' },
-  raio: { name: 'Raio', info: 'Laranja com raios amarelos.', estampa: 'raios', base: '#ff6a13', detalhe: '#ffe21a', dois: '#2541b2', tres: '#ffe21a', cabo: '#222a55' },
-  festa: { name: 'Festa', info: 'Branco com confete colorido.', estampa: 'confete', base: '#f7f3e8', detalhe: '#ff4f4f', dois: '#ff9f1c', tres: '#2ec4b6', cabo: '#d7263d' },
-  mar: { name: 'Mar', info: 'Turquesa com ondas.', estampa: 'ondas', base: '#0fa3b1', detalhe: '#d8fbff', dois: '#ff7a59', tres: '#ffd166', cabo: '#0b4f6c' },
-  pipa: { name: 'Pipa', info: 'Verde e lima em losangos.', estampa: 'losangos', base: '#2fae4a', detalhe: '#d4f53c', dois: '#ffcb05', tres: '#1e90ff', cabo: '#0d5c2a' },
+  arara: { name: 'Arara', info: 'Azul com listras amarelas.', estampa: 'listras', base: '#85b2ea', detalhe: '#fdeea3', dois: '#f29485', tres: '#fcdc7b', cabo: '#8dcaa5' },
+  chiclete: { name: 'Chiclete', info: 'Rosa com bolinhas brancas.', estampa: 'bolinhas', base: '#f496b9', detalhe: '#fff3e5', dois: '#93d5de', tres: '#fce786', cabo: '#b797e0' },
+  galaxia: { name: 'Galáxia', info: 'Roxo estrelado.', estampa: 'estrelas', base: '#a996dd', detalhe: '#fff3c4', dois: '#e295c4', tres: '#99d9d3', cabo: '#8393cd' },
+  melancia: { name: 'Melancia', info: 'Vermelho com sementes e casca verde.', estampa: 'sementes', base: '#f38a85', detalhe: '#684852', dois: '#9ad193', tres: '#d4ec9e', cabo: '#78b786' },
+  onca: { name: 'Onça', info: 'Amarelo com pintas.', estampa: 'pintas', base: '#f7c974', detalhe: '#8c694b', dois: '#8cc8b6', tres: '#fae399', cabo: '#c09571' },
+  raio: { name: 'Raio', info: 'Laranja com raios amarelos.', estampa: 'raios', base: '#faae76', detalhe: '#fff1a3', dois: '#8ea1db', tres: '#fde375', cabo: '#8191be' },
+  festa: { name: 'Festa', info: 'Branco com confete colorido.', estampa: 'confete', base: '#f6e2bb', detalhe: '#f09c9c', dois: '#f9b971', tres: '#8cd5ca', cabo: '#e18598' },
+  mar: { name: 'Mar', info: 'Turquesa com ondas.', estampa: 'ondas', base: '#88cecf', detalhe: '#e7fbfb', dois: '#f6a285', tres: '#fcd683', cabo: '#76a9c0' },
+  pipa: { name: 'Pipa', info: 'Verde e lima em losangos.', estampa: 'losangos', base: '#a6d696', detalhe: '#f2f6b1', dois: '#f8d677', tres: '#8dbbee', cabo: '#7cb48c' },
 };
 
 const textures = new Map();
@@ -32,7 +32,7 @@ function texture(key) {
   else if (P.estampa === 'raios') { c.lineWidth = 9; for (let y = 16; y < N; y += 42.67) { c.beginPath(); for (let x = -16; x <= N + 16; x += 16) c.lineTo(x, y + ((x / 16) % 2 ? -10 : 10)); c.stroke(); } }
   else if (P.estampa === 'ondas') { c.lineWidth = 7; for (let y = 16; y < N; y += 32) { c.beginPath(); for (let x = 0; x <= N; x += 4) c.lineTo(x, y + Math.sin((x / N) * Math.PI * 4) * 8); c.stroke(); } }
   else if (P.estampa === 'losangos') grid((x, y) => { c.beginPath(); c.moveTo(x, y - 12); c.lineTo(x + 10, y); c.lineTo(x, y + 12); c.lineTo(x - 10, y); c.fill(); });
-  else grid((x, y, i) => { c.fillStyle = ['#ff4f4f', '#ffb400', '#1e90ff', '#2fbf71', '#a64ac9'][i % 5]; c.save(); c.translate(x, y); c.rotate(i); c.fillRect(-7, -3, 14, 6); c.restore(); });
+  else grid((x, y, i) => { c.fillStyle = ['#f2a7a7', '#f8d58c', '#a9c8ee', '#a8d5ba', '#cdb8e8'][i % 5]; c.save(); c.translate(x, y); c.rotate(i); c.fillRect(-7, -3, 14, 6); c.restore(); });
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

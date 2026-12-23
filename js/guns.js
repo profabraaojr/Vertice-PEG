@@ -557,7 +557,7 @@ export function buildGun(def, light = false) {
       out.muzzle.position.set(0, 0.038, -0.705);
       break;
     }
-    // ============================================================ Longinus .338
+    // ============================================================ Seresta .338
     case 'sniper': {
       const chassis = mat('polymer', md.body);
       const steel = mat('steel', 0x2e3136);
