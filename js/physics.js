@@ -2,6 +2,10 @@
 import { rayAABB } from './utils.js';
 
 export const GRAVITY = 18;
+// Materiais que a munição atravessa e a fração do dano que sobra depois de cada objeto.
+export const SOFT = { wood: 0.65, plastic: 0.8 };
+export const CLIMB_MAX = 2.8; // altura que se alcança agarrando a borda, m
+export const MAX_PIERCED = 3; // no quarto objeto o projétil para
 const EPS = 0.001;
 const STEP = 0.32; // degrau máximo vencido sem pular
 const FALL_MAX = 30; // velocidade terminal, m/s
@@ -10,6 +14,7 @@ const AXES = [['x', 0], ['z', 2]];
 export class World {
   constructor(boxes, half = 36) {
     this.boxes = boxes;
+    this.trees = []; // {x, z, h} das árvores, onde dá para subir e se esconder
     this.half = half; // meia largura da área de jogo, m
     this._near = [];
     this._o = [0, 0, 0];
@@ -18,7 +23,7 @@ export class World {
   }
 
   // Raio contra o cenário. Retorna this.hit (reutilizado) ou null.
-  raycast(ox, oy, oz, dx, dy, dz, maxT) {
+  raycast(ox, oy, oz, dx, dy, dz, maxT, solidOnly = false) {
     const o = this._o, d = this._d;
     o[0] = ox; o[1] = oy; o[2] = oz;
     d[0] = dx; d[1] = dy; d[2] = dz;
@@ -32,6 +37,7 @@ export class World {
     let groundHit = axis === 1;
     for (let i = 0; i < this.boxes.length; i++) {
       const b = this.boxes[i];
+      if (solidOnly && SOFT[b.mat]) continue;
       const r = rayAABB(o, d, b, best);
       if (r && r.t < best) {
         best = r.t; bestBox = b; axis = r.axis; sign = r.sign; groundHit = false;
@@ -47,6 +53,67 @@ export class World {
     h.box = bestBox;
     h.ground = groundHit;
     return h;
+  }
+
+  // Trajeto de um projétil: os objetos de madeira e plástico atravessados (em ordem) e onde ele para.
+  shotPath(o, d, maxT) {
+    const hit = this.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxT, true);
+    let end = hit ? hit.t : maxT;
+    const solid = hit ? { t: hit.t, nx: hit.nx, ny: hit.ny, nz: hit.nz, mat: hit.ground ? 'concrete' : (hit.box ? hit.box.mat : 'concrete') } : null;
+    const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z], soft = [];
+    for (const b of this.boxes) {
+      if (!SOFT[b.mat]) continue;
+      const r = rayAABB(oa, da, b, end);
+      if (!r || r.t >= end) continue;
+      const n = [0, 0, 0];
+      if (r.axis >= 0) n[r.axis] = r.sign;
+      soft.push({ t: r.t, nx: n[0], ny: n[1], nz: n[2], mat: b.mat });
+    }
+    soft.sort((a, b) => a.t - b.t);
+    let stop = solid;
+    if (soft.length > MAX_PIERCED) { stop = soft[MAX_PIERCED]; end = stop.t; soft.length = MAX_PIERCED; }
+    return { soft, stop, end };
+  }
+
+  // Para onde dá para subir a partir de e, olhando na direção (fx, fz): o topo de um objeto ou um galho.
+  climbTarget(e, fx, fz) {
+    const r = e.radius, p = e.pos;
+    for (const reach of [r + 0.25, r + 0.65]) {
+      const x = p.x + fx * reach, z = p.z + fz * reach;
+      let top = 0;
+      for (const b of this.boxes) {
+        if (x < b.min[0] || x > b.max[0] || z < b.min[2] || z > b.max[2]) continue;
+        const up = b.max[1] - p.y;
+        if (up > 0.45 && up <= CLIMB_MAX && b.max[1] > top) top = b.max[1];
+      }
+      if (!top) continue;
+      // avança o bastante para o corpo ficar apoiado em cima, se houver espaço para ao menos agachar
+      for (const d of [reach + r, reach]) {
+        const tx = p.x + fx * d, tz = p.z + fz * d;
+        if (!this.overlapsAny(tx - r, top + EPS, tz - r, tx + r, top + 1.3, tz + r)) return { x: tx, y: top, z: tz, tree: null };
+      }
+    }
+    for (const t of this.trees) {
+      const dx = t.x - p.x, dz = t.z - p.z, dist = Math.hypot(dx, dz);
+      if (p.y > 0.6 || dist > 1.6 || dist < 1e-3 || (dx * fx + dz * fz) / dist < 0.6) continue;
+      // galho do lado de onde se veio, fora do tronco e dentro da copa
+      const k = 0.45 + r + 0.05, x = t.x - (dx / dist) * k, z = t.z - (dz / dist) * k, y = t.h - 2.4;
+      if (!this.overlapsAny(x - r, y, z - r, x + r, y + 1.3, z + r)) return { x, y, z, tree: t };
+    }
+    return null;
+  }
+
+  // Quem está na copa de uma árvore e não atirou há pouco fica camuflado.
+  inTree(c) {
+    return c.pos.y > 2.6 && this.trees.some((t) => Math.hypot(c.pos.x - t.x, c.pos.z - t.z) < 1.3);
+  }
+
+  // Há cobertura que a munição atravessa, e nada além dela, entre dois pontos?
+  shootThrough(ax, ay, az, bx, by, bz) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-4 || this.clear(ax, ay, az, bx, by, bz)) return false;
+    return !this.raycast(ax, ay, az, dx / len, dy / len, dz / len, len - 0.05, true);
   }
 
   // Linha de visão livre entre dois pontos.

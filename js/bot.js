@@ -21,6 +21,7 @@ export class Bot extends Combatant {
     this.targetVisible = false;
     this.lastKnown = new THREE.Vector3();
     this.lastSeen = -99;
+    this.throughCover = false;
     this.react = 0;
     this.think = Math.random() * 0.2;
     this.strafeDir = 0;
@@ -108,6 +109,8 @@ export class Bot extends Combatant {
       const loud = c.spottedUntil > game.time && dist < 30;
       const fov = c === this.target ? 1.6 : loud ? 1.5 : 1.05;
       if (ang > fov && dist > 3.5) continue;
+      // na copa e sem atirar há pouco: só é visto de muito perto
+      if (dist > 5 && c.spottedUntil <= game.time && game.world.inTree(c)) continue;
       const headY = c.pos.y + lerp(1.6, 1.13, c.crouchT);
       let vis = game.world.clear(_eye.x, _eye.y, _eye.z, c.pos.x, headY, c.pos.z);
       if (!vis) vis = game.world.clear(_eye.x, _eye.y, _eye.z, c.pos.x, headY - 0.55, c.pos.z);
@@ -124,13 +127,18 @@ export class Bot extends Combatant {
         this.aimHead = Math.random() < d.headChance;
       }
       this.targetVisible = true;
+      this.throughCover = false;
       this.lastKnown.copy(best.pos);
       this.lastSeen = game.time;
       if (this.state !== 'retreat') this.state = 'engage';
       game.markSpotted(best, this);
     } else {
       this.targetVisible = false;
-      if (this.target && game.time - this.lastSeen > 0.7) {
+      // alvo que acabou de se esconder atrás de madeira ou plástico: o bot insiste por um instante
+      const t = this.target, since = game.time - this.lastSeen;
+      this.throughCover = !!t && t.alive && since < 1.6
+        && game.world.shootThrough(_eye.x, _eye.y, _eye.z, this.lastKnown.x, this.lastKnown.y + 1.1, this.lastKnown.z);
+      if (this.target && since > 0.7 && !this.throughCover) {
         this.target = null;
         if (this.state === 'engage') {
           if (this.hold) { this.state = 'search'; this.searchT = 4; } else {
@@ -418,7 +426,7 @@ export class Bot extends Combatant {
     // disparo
     this.react -= dt;
     const tol = Math.max(0.03, Math.atan2(0.45, dist)) + d.aimError * DEG * 0.4;
-    if (this.targetVisible && this.react <= 0 && off < tol && w.canFire && this.switchT <= 0 && game.canShoot(this) && !this.passive) {
+    if ((this.targetVisible || (this.throughCover && !w.def.rocket)) && this.react <= 0 && off < tol && w.canFire && this.switchT <= 0 && game.canShoot(this) && !this.passive) {
       if (this.burstPause > 0) {
         this.burstPause -= dt;
       } else if (w.def.auto) {

@@ -188,7 +188,9 @@ export async function loadScenery(theme, spec, HALF, low) {
       }
     });
     jobs.push(put('conteiner', list));
-    jobs.push(put('barril', spec.barrels.map(([x, z], i) => ({ x, z, r: rng() * 6, c: [0x54704a, 0x34506e, 0xa0482f, 0x54704a][i % 4] }))));
+    // na cidade os tambores são bombonas de plástico: a munição atravessa
+    const plastic = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0, vertexColors: true });
+    jobs.push(put('barril', spec.barrels.map(([x, z], i) => ({ x, z, r: rng() * 6, c: [0x1f5fbf, 0x2b74d0, 0x1a4f9e, 0x1f5fbf][i % 4] })), true, 0xffffff, plastic));
   } else if (theme === 'jungle') {
     jobs.push(put('rochaBaixa', spec.crates.map((c) => ({ x: c.x, z: c.z, r: c.r * quarter })), true, 0xa8a698));
     jobs.push(put('rochaAlta', spec.stacks.map((c) => ({ x: c.x, z: c.z, r: c.r * quarter })), true, 0xa8a698));

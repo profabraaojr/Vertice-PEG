@@ -14,7 +14,7 @@ import { sanitizeLook, activeLook, playerName, nicknameProblem, cleanNickname } 
 
 const SNAP_DT = 0.05; // 20 Hz
 const INPUT_DT = 1 / 30;
-const MATS = ['concrete', 'wood', 'metal'];
+const MATS = ['concrete', 'wood', 'metal', 'plastic'];
 const r2 = (v) => Math.round(v * 100) / 100;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const _o = new THREE.Vector3();
@@ -451,7 +451,7 @@ export function installCoop(Game) {
       f.e.forEach((e, i) => {
         _e.set(e[0], e[1], e[2]);
         if (def.beam) this.effects.beam(_m, _e);
-        else if (i < 2) this.effects.tracer(_m, _e, 260);
+        else if (i < 2 || i === f.e.length - 1) this.effects.tracer(_m, _e, 260);
         _n.set(e[4], e[5], e[6]);
         if (e[3] === 1) {
           if (def.beam) this.effects.energyImpact(_e, _n); else this.effects.impact(_e, _n, MATS[e[7]]);
@@ -481,10 +481,10 @@ export function installCoop(Game) {
   // Disparo do convidado: efeitos locais imediatos; o dano é decidido pelo anfitrião.
   P.visualShot = function (shooter, o, d, def) {
     const maxD = 250;
-    const hit = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxD);
-    let best = hit ? hit.t : maxD;
+    const path = this.world.shotPath(o, d, maxD);
+    let best = path.end;
     let body = null;
-    const wall = hit ? { n: new THREE.Vector3(hit.nx, hit.ny, hit.nz), mat: hit.ground ? 'concrete' : (hit.box ? hit.box.mat : 'concrete') } : null;
+    const wall = path.stop ? { n: new THREE.Vector3(path.stop.nx, path.stop.ny, path.stop.nz), mat: path.stop.mat } : null;
     oArr[0] = o.x; oArr[1] = o.y; oArr[2] = o.z;
     dArr[0] = d.x; dArr[1] = d.y; dArr[2] = d.z;
     for (const c of this.combatants) {
@@ -495,7 +495,12 @@ export function installCoop(Game) {
         else if (r && def.pierce && !body) body = c;
       }
     }
-    const end = new THREE.Vector3().copy(o).addScaledVector(d, best);
+    const end = new THREE.Vector3();
+    for (const s of path.soft) {
+      if (s.t >= best) break;
+      this.effects.impact(end.copy(o).addScaledVector(d, s.t), new THREE.Vector3(s.nx, s.ny, s.nz), s.mat);
+    }
+    end.copy(o).addScaledVector(d, best);
     if (body && !def.pierce) {
       if (this.isEnemy(shooter, body)) { if (def.beam) this.effects.energyHit(end, d); else this.effects.blood(end, d, false); }
     } else if (wall) {

@@ -365,8 +365,8 @@ const THEMES = {
     crate: std({ color: 0x8a6c48, roughness: 0.85 }),
     crate2: std({ color: 0x8a6c48, roughness: 0.85 }),
     blocks: metalSet(['#8a3a2e', '#2f6e6a', '#5e6b34', '#2e4a7a']),
-    blockMat: 'metal', crateMat: 'wood',
-    barrels: [0x48663f, 0x9a3a2c],
+    blockMat: 'metal', crateMat: 'wood', barrelMat: 'plastic',
+    barrels: [0x2b62b8, 0x2b62b8],
     sky: 0x5d8fc9, fog: [0xcfc8ba, 80, 290], sunDir: [0.55, 0.78, 0.32], sun: [0xffe7c4, 3.1], sunGlow: [1, 0.85, 0.6],
     hemi: [0xdfe8f6, 0x9a8468, 2.3], lamp: [0xffd9a0, 22, 6], lampGlow: 0xffe2a8,
     decor: 'city', stripes: true, exposure: 1, vmLight: 1, botView: 1, night: false,
@@ -392,7 +392,7 @@ const THEMES = {
     crate: std({ color: 0x8a867a, roughness: 0.95 }),
     crate2: std({ color: 0x8a867a, roughness: 0.95 }),
     blocks: [std({ color: 0x7a7a6a, roughness: 0.95 }), std({ color: 0x7a7a6a, roughness: 0.95 })],
-    blockMat: 'concrete', crateMat: 'concrete',
+    blockMat: 'concrete', crateMat: 'concrete', barrelMat: 'wood',
     barrels: [0x6a5230, 0x4a5a34],
     sky: 0x6fa6c8, fog: [0xa9bda4, 34, 170], sunDir: [0.35, 0.86, 0.38], sun: [0xfff1c9, 2.7], sunGlow: [1, 0.9, 0.7],
     hemi: [0xe0f0d8, 0x5e6e48, 2.3], lamp: [0xffb060, 16, 4], lampGlow: 0xffb866,
@@ -408,7 +408,7 @@ const THEMES = {
     crate: std({ color: 0x8a867a, roughness: 0.95 }),
     crate2: std({ color: 0x8a867a, roughness: 0.95 }),
     blocks: [std({ color: 0x7a7a6a, roughness: 0.95 }), std({ color: 0x7a7a6a, roughness: 0.95 })],
-    blockMat: 'concrete', crateMat: 'concrete',
+    blockMat: 'concrete', crateMat: 'concrete', barrelMat: 'concrete', // urnas de barro param o projétil
     barrels: [0xa8643a, 0x8a4e2c],
     sky: 0x3f5f9a, fog: [0xe4b88a, 75, 280], sunDir: [0.78, 0.4, 0.36], sun: [0xffc48a, 3.0], sunGlow: [1, 0.7, 0.4],
     hemi: [0xf4e0c4, 0xa8845c, 2.0], lamp: [0xff9a40, 18, 4], lampGlow: 0xff8a30,
@@ -573,7 +573,7 @@ export function buildMap(scene, renderer, mapId = 'ferrugem', low = false) {
         addCollider(x0 + 0.25, 1.15, z0 + 0.25, x0 + 1.75, 2.3, z0 + 1.75, T.crateMat);
       } else if (ch === 'b') {
         barrelSpots.push([x0 + 0.6, z0 + 0.6], [x0 + 1.4, z0 + 0.7], [x0 + 0.9, z0 + 1.4]);
-        addCollider(x0 + 0.2, 0, z0 + 0.2, x0 + 1.8, 1.2, z0 + 1.8, T.blockMat === 'metal' ? 'metal' : 'wood');
+        addCollider(x0 + 0.2, 0, z0 + 0.2, x0 + 1.8, 1.2, z0 + 1.8, T.barrelMat);
       } else if (ch === 'T') {
         const cx = x0 + 1 + (rng() - 0.5) * 0.5, cz = z0 + 1 + (rng() - 0.5) * 0.5;
         trees.push({ x: cx, z: cz, h: 6.5 + rng() * 2.5, s: 0.85 + rng() * 0.4, r: rng() * 6.28 });
@@ -629,7 +629,7 @@ export function buildMap(scene, renderer, mapId = 'ferrugem', low = false) {
   // barris ou urnas
   const bg = T.decor === 'ruins' ? new THREE.CylinderGeometry(0.22, 0.34, 1.1, 14) : new THREE.CylinderGeometry(0.36, 0.36, 1.15, 14);
   bg.translate(0, 0.575, 0);
-  instanced(bg, std({ color: 0xffffff, roughness: 0.6, metalness: T.decor === 'ruins' || T.decor === 'jungle' ? 0 : 0.4 }), barrelSpots, ([x, z], i) => ({ x, z, ry: rng() * 6, color: T.barrels[i % 4 === 0 ? 1 : 0] }));
+  instanced(bg, std({ color: 0xffffff, roughness: 0.6, metalness: 0 }), barrelSpots, ([x, z], i) => ({ x, z, ry: rng() * 6, color: T.barrels[i % 4 === 0 ? 1 : 0] }));
 
   // vegetação
   const trunkGeo = new THREE.CylinderGeometry(0.3, 0.46, 1, 10);
@@ -893,11 +893,12 @@ export function buildMap(scene, renderer, mapId = 'ferrugem', low = false) {
   };
 
   const out = {
-    id: def.id, name: def.name, def, root, boxes, walk, teamSpawns, ffaSpawns, sun, hemi, interiorLights, radarImg, radarPPM: PPM, skyDome,
+    id: def.id, name: def.name, def, root, boxes, trees: [], walk, teamSpawns, ffaSpawns, sun, hemi, interiorLights, radarImg, radarPPM: PPM, skyDome,
     night: T.night, exposure: T.exposure, vmLight: T.vmLight, botView: T.botView, baseHemi: T.hemi[2], half: HALF, low: !!low, followSun, dispose, dead: false, scenery: false,
   };
   // cenário modelado no Blender (js/cenario.js): substitui os volumes provisórios quando termina de carregar
   Object.assign(spec, { barrels: barrelSpots, trees, bushes, columns });
+  out.trees = trees;
   for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (charAt(x, y) === '.') spec.tufts.push([x0of(x), x0of(y), charAt(x - 1, y) === '#' || charAt(x + 1, y) === '#' || charAt(x, y - 1) === '#' || charAt(x, y + 1) === '#']);
   out.ready = loadScenery(def.theme, spec, HALF, low).then((g) => {
     if (out.dead) return;

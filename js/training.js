@@ -465,6 +465,14 @@ export class Training {
       <div class="tr-pop"></div>`;
     document.getElementById('hud').appendChild(root);
     const q = (s) => root.querySelector(s);
+    // em telas pequenas de toque o painel começa recolhido, para não cobrir os controles
+    const panel = q('.tr-panel');
+    if (document.body.classList.contains('touch') && Math.min(window.innerWidth, window.innerHeight) < 500) panel.classList.add('tr-closed');
+    q('.tr-panel h4').onpointerdown = (e) => {
+      if (!document.body.classList.contains('touch')) return;
+      e.preventDefault(); e.stopPropagation();
+      panel.classList.toggle('tr-closed');
+    };
     this.hud = { root, title: q('.tr-panel h4'), lines: q('.tr-lines'), timer: q('.tr-timer'), scope: q('.tr-scope'), canvas: q('.tr-scope canvas'), cap: q('.tr-scope p'), pop: q('.tr-pop') };
   }
 

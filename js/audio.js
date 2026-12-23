@@ -334,7 +334,7 @@ export class AudioEngine {
     if (mat === 'metal') {
       this.tone(dest, t, 0.18, 'triangle', 1800 + Math.random() * 900, 1200, 0.18);
       this.noiseBurst(dest, t, 0.05, 'highpass', 3500, 0.2);
-    } else if (mat === 'wood') {
+    } else if (mat === 'wood' || mat === 'plastic') {
       this.noiseBurst(dest, t, 0.07, 'bandpass', 700, 0.3, 1.5);
     } else {
       this.noiseBurst(dest, t, 0.06, 'bandpass', 2200, 0.28, 1.2);

@@ -201,7 +201,7 @@ export class Effects {
 
   impact(p, n, mat) {
     const k = this.density;
-    const dust = mat === 'wood' ? [0.45, 0.33, 0.2] : mat === 'metal' ? [0.5, 0.5, 0.52] : [0.62, 0.56, 0.47];
+    const dust = mat === 'plastic' ? [0.2, 0.42, 0.75] : mat === 'wood' ? [0.45, 0.33, 0.2] : mat === 'metal' ? [0.5, 0.5, 0.52] : [0.62, 0.56, 0.47];
     const nd = Math.round(7 * k);
     for (let i = 0; i < nd; i++) {
       this.soft.emit(p.x, p.y, p.z,

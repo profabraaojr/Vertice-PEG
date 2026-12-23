@@ -64,6 +64,7 @@ class App {
     this.map = buildMap(this.scene, this.renderer, MAPS[settings.match.map] ? settings.match.map : 'ferrugem', settings.quality === 'baixa');
     this.nv = false;
     this.world = new World(this.map.boxes, this.map.half);
+    this.world.trees = this.map.trees;
     this.nav = new Nav(this.map.walk);
     this.audio = new AudioEngine();
     this.input = new Input(canvas);
@@ -177,6 +178,7 @@ class App {
     this.map.dispose();
     this.map = buildMap(this.scene, this.renderer, id, low);
     this.world = new World(this.map.boxes, this.map.half);
+    this.world.trees = this.map.trees;
     this.nav = new Nav(this.map.walk);
     this.game.map = this.map;
     this.game.world = this.world;

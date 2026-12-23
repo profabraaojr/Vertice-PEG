@@ -896,3 +896,13 @@ body.touch .tr-turn button { min-width: 36px; height: 34px; }
   .intro-box .tagline { display: none; }
   .intro-box img { width: 34vh; margin-top: 2px; }
 }
+
+/* ---------------- estande no celular ---------------- */
+body.touch .tr-panel h4 { pointer-events: auto; cursor: pointer; min-height: 30px; display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+body.touch .tr-panel h4::after { content: '▴ recolher'; margin-left: auto; font-size: 10px; letter-spacing: 0.04em; color: var(--muted); }
+body.touch .tr-panel.tr-closed h4::after { content: '▾ abrir'; }
+body.touch .tr-panel.tr-closed .tr-lines { display: none; }
+body.touch .tr-panel:not(.tr-closed) { max-height: calc(100vh - 80px); overflow-y: auto; }
+body.touch .tr-zero { min-height: 36px; padding: 0 10px; }
+@media (orientation: portrait) { body.touch:has(#train-hud) #wind-hud { left: auto; right: calc(84px + env(safe-area-inset-right, 0px)); top: calc(62px + env(safe-area-inset-top, 0px)); transform: scale(0.85); transform-origin: top right; } }
+@media (orientation: portrait) and (max-width: 420px) { body.touch .tr-panel { width: 224px; } }

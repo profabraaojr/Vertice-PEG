@@ -1,4 +1,5 @@
 // Núcleo da partida: modos, rodadas, disparos, dano, renascimento e câmera.
+import { SOFT } from './physics.js';
 import * as THREE from 'three';
 import { StoryMission, missionById, AGENT } from './story.js';
 import { Training, EXTREME_SOCKS, ULTRA_SOCKS } from './training.js';
@@ -469,7 +470,7 @@ export class Game {
     const maxD = 250;
     // vento e queda: desviam a trajetória conforme a distância até o alvo provável (parede ou corpo)
     {
-      const pre = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxD);
+      const pre = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxD, true);
       let D = pre ? pre.t : maxD;
       for (const c of this.combatants) {
         if (c === shooter || !c.alive) continue;
@@ -480,11 +481,9 @@ export class Game {
       windDeflect(d, def, D, this.wind);
       dropDeflect(d, def, D);
     }
-    const hit = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxD);
-    let best = hit ? hit.t : maxD;
-    const wallBox = hit ? hit.box : null;
-    const wallGround = hit ? hit.ground : false;
-    if (hit) _n.set(hit.nx, hit.ny, hit.nz);
+    const path = this.world.shotPath(o, d, maxD); // madeira e plástico não param o projétil
+    const hit = path.stop;
+    let best = path.end;
     let victim = null, part = null;
     oArr[0] = o.x; oArr[1] = o.y; oArr[2] = o.z;
     dArr[0] = d.x; dArr[1] = d.y; dArr[2] = d.z;
@@ -520,9 +519,11 @@ export class Game {
         continue;
       }
       if (this.isEnemy(shooter, h.c)) {
+        let through = 1; // o que sobra do dano depois dos objetos atravessados
+        for (const s of path.soft) if (s.t < h.t) through *= SOFT[s.mat];
         const falloff = h.t <= def.range ? 1 : Math.max(def.minFalloff, 1 - (h.t - def.range) / (def.range * 1.5));
         const mult = h.part === 'head' ? def.headMult : h.part === 'legs' ? def.legMult : 1;
-        const dmg = def.damage * mult * falloff;
+        const dmg = def.damage * mult * falloff * through;
         if (this.bulletCam.wants(shooter, h, dmg, def)) {
           // câmera lenta: o impacto só acontece no fim da cena
           this.bulletCam.pending = { victim: h.c, dmg, shooter, part: h.part, dir: d.clone(), def, o: o.clone(), end: _end.clone() };
@@ -537,12 +538,22 @@ export class Game {
         this.effects.blood(_end, d, false);
       }
     }
+    // lascas em cada objeto atravessado antes do ponto onde o projétil parou
+    for (const s of path.soft) {
+      if (s.t >= best) break;
+      _end.copy(o).addScaledVector(d, s.t);
+      _n.set(s.nx, s.ny, s.nz);
+      this.effects.impact(_end, _n, s.mat);
+      this.fxRecordEnd(_end, 1, _n, s.mat);
+      if (this.listenerPos.distanceToSquared(_end) < 40 * 40) this.audio.impact(_end, s.mat);
+    }
     _end.copy(o).addScaledVector(d, best);
     if (!struck.length && !hit) this.fxRecordEnd(_end, 0, null, null);
     const stoppedByBody = struck.length && best < wallT;
     if (stoppedByBody) {
       /* o projétil parou num corpo */    } else if (hit) {
-      const mat = wallGround ? 'concrete' : (wallBox ? wallBox.mat : 'concrete');
+      const mat = hit.mat;
+      _n.set(hit.nx, hit.ny, hit.nz);
       if (def.beam) this.effects.energyImpact(_end, _n); else this.effects.impact(_end, _n, mat);
       this.fxRecordEnd(_end, 1, _n, mat);
       if (this.listenerPos.distanceToSquared(_end) < 40 * 40) this.audio.impact(_end, mat);

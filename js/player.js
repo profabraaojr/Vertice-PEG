@@ -29,6 +29,8 @@ export class Player extends Combatant {
   get fits() { return settings.loadout.fit; }
 
   resetView() {
+    this.climb = null;
+    this.perch = null;
     this.recoilPitch = 0;
     this.recoilYaw = 0;
     this.zoomLevel = 0;
@@ -78,7 +80,7 @@ export class Player extends Combatant {
     }
 
     // ---- agachar ----
-    const wantCrouch = input.down('KeyC') || input.down('ControlLeft');
+    const wantCrouch = input.down('KeyC') || input.down('ControlLeft') || !!this.perch;
     if (wantCrouch) this.crouching = true;
     else if (this.crouching && world.canStand(this, STAND_H)) this.crouching = false;
     this.crouchT = approach(this.crouchT, this.crouching ? 1 : 0, dt * 7);
@@ -118,15 +120,49 @@ export class Player extends Combatant {
       this.vel.x += dvx * k;
       this.vel.z += dvz * k;
     }
-    if (canMove && input.justPressed('Space') && this.onGround && this.crouchT < 0.5) {
-      this.vel.y = JUMP_V;
-      this.onGround = false;
-      game.audio.jump();
-    }
     const vyBefore = this.vel.y;
     const wasGround = this.onGround;
-    world.move(this, dt);
-    if (!wasGround && this.onGround && vyBefore < -3) {
+    if (this.climb) {
+      // escalada: primeiro sobe junto à face, depois avança sobre o topo
+      const c = this.climb;
+      c.t = Math.min(1, c.t + dt / c.dur);
+      const up = Math.min(1, c.t / 0.65), over = Math.max(0, (c.t - 0.65) / 0.35);
+      this.pos.x = c.from.x + (c.to.x - c.from.x) * over;
+      this.pos.z = c.from.z + (c.to.z - c.from.z) * over;
+      this.pos.y = c.from.y + (c.to.y - c.from.y) * up;
+      this.vel.x = this.vel.y = this.vel.z = 0;
+      this.onGround = false;
+      if (c.t >= 1) {
+        this.climb = null;
+        this.onGround = true;
+        if (c.to.tree) {
+          this.perch = c.to;
+          game.hud.center('NA COPA', 'Camuflado até atirar. Pule para descer.', 3);
+        } else this.crouching = !world.canStand(this, STAND_H);
+      }
+    } else if (this.perch) {
+      this.vel.x = this.vel.y = this.vel.z = 0;
+      this.onGround = true; // apoiado no galho: a mira não sofre a penalidade de quem está no ar
+      if (canMove && input.justPressed('Space')) { this.perch = null; this.onGround = false; }
+    } else {
+      // Espaço (ou o botão Pular) diante de algo alto o bastante escala; senão, pula
+      let to = null;
+      if (canMove && input.justPressed('Space')) {
+        to = world.climbTarget(this, -Math.sin(this.yaw), -Math.cos(this.yaw));
+        if (to) {
+          this.climb = { from: { x: this.pos.x, y: this.pos.y, z: this.pos.z }, to, t: 0, dur: 0.3 + (to.y - this.pos.y) * 0.16 };
+          this.vel.x = this.vel.y = this.vel.z = 0;
+          game.audio.jump();
+          game.noise(this.pos, 10, this);
+        } else if (this.onGround && this.crouchT < 0.5) {
+          this.vel.y = JUMP_V;
+          this.onGround = false;
+          game.audio.jump();
+        }
+      }
+      if (!to) world.move(this, dt);
+    }
+    if (!this.climb && !wasGround && this.onGround && vyBefore < -3) {
       this.landKick = Math.min(0.12, -vyBefore * 0.012);
       game.audio.land(Math.min(0.7, -vyBefore * 0.06));
     }
