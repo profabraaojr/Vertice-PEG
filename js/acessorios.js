@@ -3,8 +3,8 @@
 import { PINTURAS } from './pinturas.js';
 import { WEAPONS, fovOf } from './config.js';
 
-// pinturas dos rifles de luneta; 'classica' tira a estampa e volta às cores sóbrias
-export const COLORS = { ...PINTURAS, classica: { name: 'Clássica', info: 'Cores sóbrias, sem estampa.' } };
+// pinturas opcionais dos rifles de luneta; sem escolha, a arma usa as cores originais
+export const COLORS = PINTURAS;
 const CORES = Object.keys(COLORS);
 // zoom: campo de visão vertical (graus) de cada ampliação; com zoom, a mira abre em tela cheia
 export const OPTICS = {
@@ -84,7 +84,7 @@ export function fitted(def, fit) {
   const d = { ...def, key, fit: c, sound: { ...def.sound } };
   const mul = (k, v) => { if (v !== undefined && d[k] !== undefined) d[k] *= v; };
   const O = OPTICS[c.o], M = MUZZLES[c.m];
-  if (c.c) d.model = { ...def.model, paint: c.c === 'classica' ? undefined : c.c };
+  if (c.c) d.model = { ...def.model, paint: c.c };
   if (O) {
     if (O.laser) { d.laser = true; d.optic = `${def.optic} + laser`; } else {
       d.optic = O.name;

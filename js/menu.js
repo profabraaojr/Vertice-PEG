@@ -249,7 +249,7 @@ export class Menu {
       if (!list.length) continue;
       const h = document.createElement('h5'), row = document.createElement('div'), info = document.createElement('p');
       h.textContent = title; row.className = 'chips'; info.className = 'fit-info';
-      info.textContent = cur[k] ? table[cur[k]].info : k === 'o' ? `Original: ${orig}.` : k === 'c' ? 'Pintura própria da arma.' : 'Sem acessório.';
+      info.textContent = cur[k] ? table[cur[k]].info : k === 'o' ? `Original: ${orig}.` : k === 'c' ? 'Cores originais da arma.' : 'Sem acessório.';
       for (const x of ['', ...list]) {
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.fit = `${k}:${x}`;

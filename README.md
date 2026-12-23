@@ -145,7 +145,7 @@ Nove rifles de precisão, todos com luneta, retículo próprio, sons, recuo e an
 | Vitrola 12,7 | ferrolho, 5 tiros (bullpup) | 12,7 × 108 mm | 4–16×, mil-dot | 300 a 2.000 m |
 | Matinê 12,7 | semiautomática, 5 tiros | 12,7 × 108 mm | 4–20×, retículo em árvore | 300 a 1.800 m |
 
-**Pinturas.** Os nove rifles de luneta têm tons pastel e estampas próprias. No arsenal ou na tela do estande dá para trocar entre Arara, Chiclete, Galáxia, Melancia, Onça, Raio, Festa, Mar, Pipa e Clássica (sóbria). As pinturas são desenhadas pelo código (js/pinturas.js).
+**Pinturas.** Os nove rifles de luneta saem com as cores originais. No arsenal ou na tela do estande dá para escolher uma pintura opcional: Arara, Chiclete, Galáxia, Melancia, Onça, Raio, Festa, Mar ou Pipa. As estampas são desenhadas pelo código (js/pinturas.js).
 
 Todos os rifles têm nomes e desenhos fictícios, sem vínculo com fabricantes: a Locomotiva .50 é um semiautomático pesado de grande calibre, o Telégrafo-63 um semiautomático leve de luneta lateral, o Sépia um ferrolho de chassi moderno e o Farol um projeto para distâncias extremas. A Locomotiva e o Farol atravessam dois alvos. A Locomotiva recua com a culatra e o Telégrafo com o ferrolho a cada tiro; o Sépia e o Farol exigem o ciclo do ferrolho (o do Farol é mais lento). O Sépia é suprimido: o disparo é um estalo abafado. A ficha de cada arma no arsenal mostra categoria, calibre, luneta, distância prevista, ação, ampliações e barras de dano, cadência, precisão, alcance, mobilidade, estabilidade e controle de recuo.
 
