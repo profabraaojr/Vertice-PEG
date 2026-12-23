@@ -45,10 +45,12 @@ function load() {
   } catch (e) {
     data = {};
   }
+  const loadout = { ...DEFAULTS.loadout, ...(data.loadout || {}) };
+  if (loadout.primary === 'fulgor') loadout.primary = DEFAULTS.loadout.primary; // virou arma secreta do modo história
   return {
     ...DEFAULTS,
     ...data,
-    loadout: { ...DEFAULTS.loadout, ...(data.loadout || {}) },
+    loadout,
     match: { ...DEFAULTS.match, ...(data.match || {}) },
     coop: { ...DEFAULTS.coop, ...(data.coop || {}) },
   };

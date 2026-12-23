@@ -6,6 +6,8 @@
 // estrelas e progresso salvo). Cada tipo de missão (KINDS) acrescenta suas regras: reféns,
 // artefato explosivo, fuga do líder ou proteção da equipe com o rifle de precisão.
 import * as THREE from 'three';
+import { WEAPONS, SECRET_ID } from './config.js';
+import { WeaponInstance } from './weapon.js';
 import { Bot } from './bot.js';
 import { settings, saveSettings } from './settings.js';
 import { cellToWorld as mapCell, charAt as mapChar, PAD } from './map.js';
@@ -309,6 +311,34 @@ export class StoryMission {
       b.respawnTimer = Infinity;
     }
     this.kind.start && this.kind.start(this);
+    this.placeSecret();
+  }
+
+  // Arma secreta: um estojo com brilho discreto, escondido num ponto sorteado longe de onde se começa.
+  // Não aparece no radar nem tem marcador: é preciso explorar.
+  placeSecret() {
+    const g = this.game, from = g.player.pos;
+    const [cx, cy] = g.nav.randomCell(([x, y]) => Math.hypot(mapCell(x) - from.x, mapCell(y) - from.z) > 14);
+    const box = new THREE.Group();
+    box.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.26, 0.4), new THREE.MeshStandardMaterial({ color: 0x2b2f38, roughness: 0.45, metalness: 0.5 })));
+    box.add(new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.035, 0.42), new THREE.MeshBasicMaterial({ color: 0x38e8ff })));
+    box.position.set(mapCell(cx), 0.13, mapCell(cy));
+    g.scene.add(box);
+    this.objects.push(box);
+    this.secret = box;
+  }
+
+  takeSecret() {
+    const g = this.game, p = g.player;
+    this.secret.visible = false;
+    this.secret = null;
+    p.weapons.primary = new WeaponInstance(WEAPONS[SECRET_ID]);
+    p.slot = 'primary';
+    p.switchT = 0.45;
+    p.zoomLevel = 0;
+    g.viewmodel.setWeapon(p.weapon.def, true);
+    if (p.model && p.model.setWeapon) p.model.setWeapon(p.weapon.def);
+    g.announce('ARMA SECRETA', 'Manoplas Fulgor', 2.6, '#38e8ff');
   }
 
   addRing(p, color = 0x6dff9e, r = 1.85) {
@@ -580,6 +610,7 @@ export class StoryMission {
         best = d; target = pos; verb = v; need = t; act = fn;
       };
       if (this.kind.interactables) for (const it of this.kind.interactables(this)) consider(it.pos, it.verb, it.need, it.act, it.reach);
+      if (this.secret) consider(this.secret.position, 'Pegar a arma secreta (Manoplas Fulgor)', 0.6, () => this.takeSecret(), 1.8);
       for (const { b } of this.crew) if (b.alive && b.surrendered && !b.cuffed) {
         consider(b.pos, `Algemar ${b.name}`, 1.3, () => {
           b.cuffed = true;

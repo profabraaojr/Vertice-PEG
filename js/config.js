@@ -437,7 +437,9 @@ export const WEAPONS = {
   },
 };
 
-export const PRIMARY_IDS = ['tempest', 'kestrel', 'albatroz', 'arraia', 'ratel', 'longinus', 'm82', 'svd', 'spectre', 'lr50', 'cometa', 'pipoca', 'jujuba', 'pirueta', 'bulldog', 'fulgor'];
+export const PRIMARY_IDS = ['tempest', 'kestrel', 'albatroz', 'arraia', 'ratel', 'longinus', 'm82', 'svd', 'spectre', 'lr50', 'cometa', 'pipoca', 'jujuba', 'pirueta', 'bulldog'];
+// arma secreta: fora do arsenal, dos bots e das partidas; só é achada nas missões do modo história
+export const SECRET_ID = 'fulgor';
 // armas pesadas: aparecem no arsenal, mas só valem no modo história e no treino
 export const HEAVY_IDS = ['m134', 'rpg'];
 // equipamento da unidade nas missões e conferência do que o jogador escolheu (ids salvos podem ter mudado)
