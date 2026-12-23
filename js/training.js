@@ -12,7 +12,7 @@ import { RANGE, cellToWorld } from './map.js';
 import { pick, rand, shuffle } from './utils.js';
 import * as TX from './textures.js';
 import { WIND_SCENARIOS } from './wind.js';
-import { G, STEP, advance, curveDrop, earth, loadOf, profile, zeroAngle } from './balistica.js';
+import { G, STEP, advance, curveDrop, earth, loadOf, profile, spinDrift, zeroAngle } from './balistica.js';
 
 const SOUND = 343; // m/s: o "tim" do aço chega depois do disparo nas distâncias longas
 const _p = new THREE.Vector3();
@@ -28,6 +28,36 @@ export const ULTRA_SOCKS = [[-34, -417], [44, -1267], [-62, -2200], [66, -2800],
 const ZEROS = [25, 50, 100, 200, 300, 500, 800, 1000, 1200, 1500, 2000, 2500, 3000, 3500];
 const CHUNK = STEP * 4; // trecho de voo conferido por vez contra o cenário (cerca de 7 m)
 const groundY = (z) => (z < RANGE.fireZ ? -curveDrop(RANGE.fireZ - z) : 0); // altura do terreno com a curvatura
+// Estado inicial do projétil: e = ângulo do cano acima da linha de mira, w = desvio lateral (rad).
+function launch(o, d, L, e, w) {
+  const hl = Math.hypot(d.x, d.z) || 1e-6, ce = Math.cos(e), se = Math.sin(e), sw = Math.sin(w);
+  const rx = -d.z / hl, rz = d.x / hl; // para a direita da linha de mira
+  const ux = (-d.x * d.y) / hl, uy = hl, uz = (-d.z * d.y) / hl; // para cima, perpendicular à linha de mira
+  return {
+    x: o.x - ux * L.sh, y: o.y - uy * L.sh, z: o.z - uz * L.sh, t: 0,
+    vx: (d.x * ce + ux * se + rx * sw) * L.v, vy: (d.y * ce + uy * se) * L.v, vz: (d.z * ce + uz * se + rz * sw) * L.v,
+  };
+}
+
+// Ângulos (mil) para o projétil, saindo de o com a mira no ponto T, passar por T com o vento e a Terra dados.
+export function solveAim(L, o, T, wind, E) {
+  const d = T.clone().sub(o), dist = d.length();
+  d.normalize();
+  let e = 0, w = 0;
+  for (let i = 0; i < 6; i++) {
+    const b = launch(o, d, L, e, w);
+    let px, py, pz, pt;
+    do { px = b.x; py = b.y; pz = b.z; pt = b.t; advance(b, L, wind, STEP, E); } while (b.z > T.z && b.t < 20 && b.vz < -20);
+    if (b.z > T.z) return null; // não chega
+    const k = (T.z - pz) / (b.z - pz), dx = px + (b.x - px) * k - T.x, dy = py + (b.y - py) * k - T.y;
+    const t = pt + (b.t - pt) * k;
+    if (Math.abs(dx) < 0.02 && Math.abs(dy) < 0.02) return { e: e * 1000, w: w * 1000, t, d: dist };
+    e -= dy / dist; w -= dx / dist;
+    if (Math.abs(e) > 0.2) return null;
+  }
+  return null;
+}
+
 const PLATE_KG = 78.5; // aço de 10 mm: massa por m²
 const _n = new THREE.Vector3(0, 0, 1);
 const _z = new THREE.Vector3(0, 0, 1);
@@ -110,6 +140,7 @@ export class Training {
       this.onKey = (e) => { 
         if (!this.game.active) return;
         if (e.code === 'KeyZ' && !e.repeat) this.cycleZero();
+        if (e.code === 'KeyV' && !e.repeat) this.autoAdjust();
         const t = { ArrowUp: ['e', 1], ArrowDown: ['e', -1], ArrowRight: ['w', 1], ArrowLeft: ['w', -1] }[e.code];
         if (t) { e.preventDefault(); this.turn(t[0], t[1] * (e.shiftKey ? 10 : 1)); }
         if (e.code === 'Backspace') { e.preventDefault(); this.turn('zero'); }
@@ -271,10 +302,55 @@ export class Training {
     const def = this.game.player.weapon && this.game.player.weapon.def;
     if (!def || def.melee || def.beam || def.rocket || this.zoneOf() !== 'range') return;
     const D = this.dialOf(def);
+    this.auto = null; // ajuste manual: o relatório do automático deixa de valer
     if (ax === 'zero') D.e = D.w = 0;
     else D[ax] = Math.round(Math.min(DIAL[ax][1], Math.max(DIAL[ax][0], D[ax] + n * CLICK)) * 10) / 10;
     this.dial[def.id] = D;
     this.game.audio.beep(ax === 'w' ? 2100 : 1800, 0.015, 0.1);
+    this.render();
+  }
+
+  // Ajuste automático (só no modo livre): escolhe o alvo apontado e regula torres e, se preciso, a
+  // regulagem da mira, com a distância, o vento do momento, o giro e a rotação e curvatura da Terra.
+  autoAdjust() {
+    const g = this.game, def = g.player.weapon && g.player.weapon.def;
+    if (this.challenge || this.ended || !def || def.melee || def.beam || def.rocket || this.zoneOf() !== 'range') return;
+    const o = g.camera.position, look = g.camera.getWorldDirection(new THREE.Vector3());
+    let plate = null, best = 0.06; // até 3,4° de onde se aponta
+    for (const p of this.plates) {
+      const a = look.angleTo(_v.set(p.x, p.cy, p.z).sub(o));
+      if (a < best) { best = a; plate = p; }
+    }
+    const fail = (text) => { this.auto = { id: def.id, text }; this.render(); };
+    if (!plate) return fail('aponte a mira para perto de um alvo e tente de novo.');
+    const L = loadOf(def), T = new THREE.Vector3(plate.x, plate.cy, plate.z), w = g.wind.vector();
+    const wind = { x: w.x, z: w.z }, calm = { x: 0, z: 0 }, name = `${plate.d.toLocaleString('pt-BR')} m`;
+    const full = solveAim(L, o, T, wind, this.earth), still = solveAim(L, o, T, calm, this.earth), base = solveAim(L, o, T, calm, null);
+    const beyond = `o alvo de ${name} está fora do alcance desta arma.`;
+    if (!full || !still || !base) return fail(beyond);
+    // regulagem atual se o que falta couber nas torres; senão, a maior que a munição e o alvo permitem
+    let zero = this.zeroOf(def), e = full.e - (zeroAngle(L, zero) || 0) * 1000;
+    if (e < DIAL.e[0] || e > DIAL.e[1]) {
+      for (const z of ZEROS) {
+        const a = zeroAngle(L, z);
+        if (a == null) continue;
+        const r = full.e - a * 1000;
+        if (r >= DIAL.e[0] && r <= DIAL.e[1]) { zero = z; e = r; }
+      }
+    }
+    if (e < DIAL.e[0] || e > DIAL.e[1] || full.w < DIAL.w[0] || full.w > DIAL.w[1]) return fail(beyond);
+    const D = { e: Math.round(e * 10) / 10, w: Math.round(full.w * 10) / 10 };
+    this.zeroSel[def.id] = zero;
+    this.dial[def.id] = D;
+    // o que cada variável pede, em mil: positivo = para cima / para a direita
+    const side = (v) => (Math.abs(v) < 0.05 ? '0' : `${v > 0 ? '▶' : '◀'}${br(Math.abs(v))}`);
+    const up = (v) => (Math.abs(v) < 0.05 ? '0' : `${v > 0 ? '▲' : '▼'}${br(Math.abs(v))}`);
+    const spin = -(spinDrift(L, still.t) / still.d) * 1000;
+    const text = `alvo de ${name}, voo de ${br(full.t)} s, mira regulada para ${zero.toLocaleString('pt-BR')} m.<br>`
+      + `Gravidade e ar ${up(base.e)} · Terra ${up(still.e - base.e)} e ${side(still.w - spin)} · giro ${side(spin)} · `
+      + `vento ${side(full.w - still.w)} (lado) e ${up(full.e - still.e)} (altura), em mil. Curvatura: o alvo está ${br(curveDrop(plate.d) * 100)} cm abaixo do horizonte, já na linha de mira.`;
+    this.auto = { id: def.id, text };
+    g.audio.beep(2400, 0.05, 0.14);
     this.render();
   }
 
@@ -424,7 +500,9 @@ export class Training {
         L.push(`Mira regulada para ${this.zeroOf(def).toLocaleString('pt-BR')} m · <button class="tr-zero" type="button">mudar (Z)</button>`);
         const D = this.dialOf(def), n = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${br(Math.abs(v))}`;
         L.push(`Torres${document.body.classList.contains('touch') ? '' : ' (setas)'}: elevação <b>${n(D.e)}</b> · lateral <b>${n(D.w)}</b> mil <span class="tr-turn"><button type="button" data-t="e,-1" aria-label="Elevação: descer 0,1 mil">▼</button><button type="button" data-t="e,1" aria-label="Elevação: subir 0,1 mil">▲</button><button type="button" data-t="w,-1" aria-label="Lateral: 0,1 mil para a esquerda">◀</button><button type="button" data-t="w,1" aria-label="Lateral: 0,1 mil para a direita">▶</button><button type="button" data-t="zero,0">zerar</button></span>`);
-        L.push(this.showDope ? `Falta corrigir, em mil: ${this.dope(def)}` : 'Tabela de tiro escondida: leia o desvio no retículo.');
+        if (!this.challenge) L.push(`<button class="tr-auto" type="button">Ajuste automático${document.body.classList.contains('touch') ? '' : ' (V)'}</button>`);
+        if (this.auto && this.auto.id === def.id) L.push(`Automático: ${this.auto.text}`);
+        L.push(this.showDope ? `Falta corrigir sem contar o vento, em mil: ${this.dope(def)}` : 'Tabela de tiro escondida: leia o desvio no retículo.');
         if (this.ultra && !document.body.classList.contains('touch')) L.push('Curvatura: o alvo de 4.000 m fica 1,26 m abaixo do seu horizonte plano.');
       }
       if (this.spot) L.push(this.spot);
@@ -445,6 +523,8 @@ export class Training {
     this.hud.lines.innerHTML = L.map((x) => `<div${/^(Livre|Vento|Curvatura|[\d.]+ m: )/.test(x) ? ' class="tr-min"' : ''}>${x}</div>`).join('');
     const zb = this.hud.lines.querySelector('.tr-zero');
     if (zb) zb.onclick = (e) => { e.preventDefault(); this.cycleZero(); };
+    const au = this.hud.lines.querySelector('.tr-auto');
+    if (au) au.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); this.autoAdjust(); };
     // toque: um clique por vez; segurar repete em passos de 1 mil
     this.hud.lines.querySelectorAll('.tr-turn button').forEach((b) => {
       b.onpointerdown = (e) => {
@@ -511,14 +591,7 @@ export class Training {
     const L = loadOf(def);
     const D = this.dialOf(def);
     const e = (zeroAngle(L, this.zeroOf(def)) || 0) + D.e / 1000;
-    const ce = Math.cos(e), se = Math.sin(e);
-    const sw = Math.sin(D.w / 1000), rx = -d.z / hl, rz = d.x / hl; // lateral: para a direita da linha de mira
-    // vetor "para cima" da arma, perpendicular à linha de mira
-    const ux = (-d.x * d.y) / hl, uy = hl, uz = (-d.z * d.y) / hl;
-    const b = Object.assign(ray, {
-      L, x: o.x - ux * L.sh, y: o.y - uy * L.sh, z: o.z - uz * L.sh, t: 0,
-      vx: (d.x * ce + ux * se + rx * sw) * L.v, vy: (d.y * ce + uy * se) * L.v, vz: (d.z * ce + uz * se + rz * sw) * L.v,
-    });
+    const b = Object.assign(ray, { L }, launch(o, d, L, e, D.w / 1000));
     b.mesh = new THREE.Mesh(streakGeo, streakMat);
     b.mesh.visible = false;
     b.mesh.frustumCulled = false;
