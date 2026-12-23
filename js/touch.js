@@ -196,7 +196,7 @@ export class TouchControls {
       const label = this.labelFor(r);
       const sp = n.firstChild;
       if (sp.textContent !== label) sp.textContent = label;
-      sp.style.fontSize = `${Math.max(8, Math.min(17, (r.size * 0.8) / Math.max(3.6, label.length * 0.74)))}px`;
+      sp.style.fontSize = `${Math.max(10, Math.min(17, (r.size * 0.8) / Math.max(3.6, label.length * 0.74)))}px`;
       r.node = n;
     }
     for (const [id, n] of this.nodes) if (!seen.has(id)) { n.remove(); this.nodes.delete(id); }

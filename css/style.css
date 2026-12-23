@@ -906,3 +906,19 @@ body.touch .tr-panel:not(.tr-closed) { max-height: calc(100vh - 80px); overflow-
 body.touch .tr-zero { min-height: 36px; padding: 0 10px; }
 @media (orientation: portrait) { body.touch:has(#train-hud) #wind-hud { left: auto; right: calc(84px + env(safe-area-inset-right, 0px)); top: calc(62px + env(safe-area-inset-top, 0px)); transform: scale(0.85); transform-origin: top right; } }
 @media (orientation: portrait) and (max-width: 420px) { body.touch .tr-panel { width: 224px; } }
+
+/* ---------------- alvos de toque: nada menor que 40 px de altura ---------------- */
+body.touch .chips button, body.touch .seg button, body.touch .tabs button, body.touch .tr-turn button,
+body.touch .tr-auto, body.touch .tr-zero, body.touch .btn, body.touch select, body.touch input[type=text] { min-height: 40px; }
+body.touch .tr-turn button { min-width: 40px; }
+body.touch summary { min-height: 40px; display: flex; align-items: center; gap: 6px; }
+body.touch summary::before { content: '▸'; }
+body.touch details[open] > summary::before { content: '▾'; }
+body.touch input[type=range] { height: 40px; }
+body.touch input[type=checkbox] { width: 24px; height: 24px; }
+body.touch .opt.check { min-height: 40px; }
+@media (max-width: 420px) {
+  body.touch .tabs button { flex: 1 1 auto; padding: 10px 4px; font-size: 12px; letter-spacing: 0.02em; }
+}
+body.touch .swatches { flex-wrap: wrap; }
+body.touch .swatches button, body.touch .pf-row .swatches button { width: 40px; height: 40px; }

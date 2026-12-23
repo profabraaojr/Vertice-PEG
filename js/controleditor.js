@@ -337,7 +337,7 @@ export class ControlEditor {
       n.dataset.uid = r.e.uid;
       const sp = document.createElement('span');
       sp.textContent = stick ? 'MOVER' : r.cmd.short;
-      sp.style.fontSize = `${Math.max(9, Math.min(15, r.size * (sp.textContent.length > 6 ? 0.13 : 0.18)))}px`;
+      sp.style.fontSize = `${Math.max(10, Math.min(15, r.size * (sp.textContent.length > 6 ? 0.13 : 0.18)))}px`;
       n.appendChild(sp);
       if (r.e.uid === this.sel) {
         const h = document.createElement('i');
