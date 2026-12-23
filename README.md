@@ -292,6 +292,7 @@ O código está sob a licença **MIT** (arquivo `LICENSE`). Não são licenciado
 
 Proteções em vigor (revisadas na verificação de segurança do projeto):
 
+- **Retransmissão das salas (TURN):** quando a rede não deixa dois aparelhos se ligarem direto, o jogo usa o servidor de retransmissão da Cloudflare. A função `supabase/functions/turn` entrega credenciais que valem 4 horas; a chave da Cloudflare fica nos segredos do Supabase (`CF_TURN_KEY_ID` e `CF_TURN_API_TOKEN`). Sem esses segredos, as salas funcionam só com os servidores padrão.
 - **Sem segredos no código:** o repositório tem só a chave pública do Supabase, feita para ficar no site; tokens e chaves secretas nunca são gravados.
 - **Sem injeção de código na página:** apelidos, chat e ranking são exibidos como texto, nunca como HTML.
 - **Multijogador (o anfitrião é a autoridade):** cada mensagem de um convidado é conferida. Números inválidos e mensagens grandes demais são descartados. Os disparos respeitam a cadência e o pente de cada arma, e só valem com as armas do equipamento do convidado (ou com a arma pesada que ele pegou). O deslocamento é limitado à velocidade máxima de corrida, sem teletransporte, e as trocas de armas aceitam só armas existentes, cada uma na sua categoria.

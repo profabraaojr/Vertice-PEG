@@ -6,6 +6,7 @@
 
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 import { safeName } from './profiles.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './ranking.js';
 
 export const MAX_GUESTS = 7; // sala com até 8 jogadores (2 times de 4)
 const ROOM_PREFIX = 'vertice-peg-sala-';
@@ -37,6 +38,34 @@ function wrapConn(conn) {
   conn.on('error', () => { if (ch.onclose) ch.onclose(); });
   return ch;
 }
+
+// Servidor de retransmissão (TURN): usado quando a rede não deixa os aparelhos se ligarem direto.
+// As credenciais são temporárias e vêm da função "turn" do Supabase (supabase/functions/turn).
+// Se ela não responder, a sala segue com os servidores padrão da biblioteca de salas.
+let relayCache = null;
+async function relayConfig() {
+  if (relayCache && relayCache.until > Date.now()) return relayCache.config;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 4000);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/turn`, { method: 'POST', headers: { apikey: SUPABASE_ANON_KEY }, signal: ctl.signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    // navegadores bloqueiam a porta 53, que só atrasaria a conexão
+    const servers = [].concat(data.iceServers || [])
+      .map((s) => ({ ...s, urls: [].concat(s.urls || []).filter((u) => !/:53(\?|$)/.test(u)) }))
+      .filter((s) => s.urls.length);
+    if (!servers.length) return null;
+    const config = { iceServers: [ICE[0], ...servers], sdpSemantics: 'unified-plan' };
+    relayCache = { config, until: Date.now() + 60 * 60 * 1000 };
+    return config;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+const peerOptions = (config) => (config ? { debug: 0, config } : { debug: 0 });
 
 function peerLib() {
   const lib = window.peerjs;
@@ -198,12 +227,13 @@ export class Net {
     this.close();
     this.role = 'host';
     this.myName = name;
+    const options = peerOptions(await relayConfig());
     let lastErr = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       const code = newRoomCode();
       try {
         const peer = await new Promise((resolve, reject) => {
-          const pr = new Peer(ROOM_PREFIX + code, { debug: 0 });
+          const pr = new Peer(ROOM_PREFIX + code, options);
           const t = setTimeout(() => { pr.destroy(); reject(new Error(PEER_ERRORS.network)); }, 15000);
           pr.on('open', () => { clearTimeout(t); resolve(pr); });
           pr.on('error', (err) => { clearTimeout(t); pr.destroy(); reject(err.type === 'unavailable-id' ? Object.assign(new Error('id'), { retry: true }) : peerError(err)); });
@@ -255,8 +285,9 @@ export class Net {
     this.roomCode = code;
     if (this.onStatus) this.onStatus('joining');
     try {
+      const options = peerOptions(await relayConfig());
       const peer = await new Promise((resolve, reject) => {
-        const pr = new Peer({ debug: 0 });
+        const pr = new Peer(options);
         const t = setTimeout(() => { pr.destroy(); reject(new Error(PEER_ERRORS.network)); }, 15000);
         pr.on('open', () => { clearTimeout(t); resolve(pr); });
         pr.on('error', (err) => { clearTimeout(t); pr.destroy(); reject(peerError(err)); });
